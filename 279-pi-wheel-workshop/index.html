@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Pi-Wheel Workshop</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --brass: #e4b653;
+      --brass-bright: #ffd97d;
+      --brass-dark: #946822;
+      --copper: #c97343;
+      --slate-bg: rgba(16, 29, 38, 0.88);
+      --slate-panel: rgba(20, 35, 45, 0.92);
+      --cream: #f8eed8;
+      --teal: #6fe3d4;
+      --amber: #ffb84d;
+      --danger: #ff7a6b;
+      --ok: #7be89e;
+      --border-brass: rgba(228, 182, 83, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #141c21;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--cream);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Steam leak vision-blur overlay */
+    #steam-blur-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(235, 242, 246, 0.35), rgba(208, 222, 230, 0.72));
+      backdrop-filter: blur(0px);
+      -webkit-backdrop-filter: blur(0px);
+      transition: opacity 0.25s ease, backdrop-filter 0.25s ease;
+      z-index: 15;
+    }
+
+    #steam-blur-overlay.active {
+      opacity: 1;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    /* Main HUD container (pointer-events none except controls) */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      gap: 8px;
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
+
+    .plate {
+      background: var(--slate-panel);
+      border: 2px solid var(--border-brass);
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 236, 185, 0.16);
+    }
+
+    .stage-badge {
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stage-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: #1a1206;
+      background: linear-gradient(180deg, var(--brass-bright), var(--brass));
+      border-radius: 6px;
+      padding: 2px 7px;
+      letter-spacing: 0.03em;
+    }
+
+    .stage-title {
+      font-family: 'Spectral', serif;
+      font-size: 17px;
+      color: var(--cream);
+      white-space: nowrap;
+    }
+
+    .prompt-banner {
+      flex: 1 1 auto;
+      max-width: 620px;
+      padding: 8px 14px;
+      font-size: 14px;
+      line-height: 1.32;
+      color: var(--cream);
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    .prompt-banner strong {
+      color: var(--brass-bright);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .stat-r { color: var(--amber); }
+    .stat-d { color: var(--teal); }
+    .stat-pi { color: var(--brass-bright); }
+
+    .btn-brass {
+      appearance: none;
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      background: linear-gradient(180deg, #3c2b18 0%, #24190d 100%);
+      color: var(--cream);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 8px 14px;
+      min-height: 44px;
+      min-width: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 3px 0 #140c04, 0 5px 12px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-brass:hover {
+      border-color: var(--brass-bright);
+      background: linear-gradient(180deg, #4f3820 0%, #2f2010 100%);
+    }
+
+    .btn-brass:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #140c04;
+    }
+
+    .btn-brass.primary {
+      background: linear-gradient(180deg, var(--brass-bright) 0%, var(--brass) 100%);
+      color: #1e1305;
+      border-color: #fff0c2;
+      box-shadow: 0 3px 0 var(--brass-dark), 0 6px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-brass.primary:hover {
+      background: linear-gradient(180deg, #ffe69e 0%, #f0c25c 100%);
+    }
+
+    .btn-brass.active-mode {
+      background: linear-gradient(180deg, #275955 0%, #173a38 100%);
+      border-color: var(--teal);
+      color: #e8fffa;
+    }
+
+    .btn-brass.active-r {
+      background: linear-gradient(180deg, #6b4519 0%, #442a0c 100%);
+      border-color: var(--amber);
+      color: #fff2d6;
+    }
+
+    .btn-brass:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Feedback toast */
+    #feedback-toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      padding: 7px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      max-width: min(620px, 86vw);
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      z-index: 25;
+    }
+
+    #feedback-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #feedback-toast.error {
+      background: rgba(84, 22, 18, 0.94);
+      border: 2px solid var(--danger);
+      color: #ffe3df;
+    }
+
+    #feedback-toast.success {
+      background: rgba(17, 66, 44, 0.94);
+      border: 2px solid var(--ok);
+      color: #e6ffef;
+    }
+
+    #feedback-toast.info {
+      background: var(--slate-panel);
+      border: 2px solid var(--brass);
+      color: var(--cream);
+    }
+
+    /* Hint drawer */
+    #hint-box {
+      position: fixed;
+      top: 76px;
+      right: 16px;
+      max-width: min(360px, 82vw);
+      padding: 10px 14px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: #fff3d6;
+      pointer-events: auto;
+      display: none;
+      z-index: 26;
+    }
+
+    #hint-box.open {
+      display: block;
+    }
+
+    #hint-box .hint-head {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--brass-bright);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    /* Bottom workbench control dock */
+    .hud-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .control-dock {
+      pointer-events: auto;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+
+    .mode-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .slider-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(10, 20, 26, 0.65);
+      border: 1px solid rgba(228, 182, 83, 0.35);
+      border-radius: 10px;
+      padding: 4px 10px;
+      min-height: 44px;
+    }
+
+    .slider-group label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--brass-bright);
+      white-space: nowrap;
+    }
+
+    .slider-group input[type="range"] {
+      width: 140px;
+      accent-color: var(--brass);
+      cursor: pointer;
+      height: 28px;
+    }
+
+    .choice-group {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .choice-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--brass-bright);
+      margin-right: 4px;
+    }
+
+    /* Title & Victory Overlays */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(16, 26, 34, 0.45), rgba(10, 16, 22, 0.78));
+      pointer-events: auto;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .title-card {
+      max-width: 580px;
+      width: 100%;
+      padding: 26px 28px 24px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(22, 39, 50, 0.95), rgba(14, 24, 31, 0.96));
+      border: 3px solid var(--brass);
+      border-radius: 18px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 232, 175, 0.25);
+    }
+
+    .title-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 6px;
+    }
+
+    .title-card h1 {
+      font-family: 'Spectral', serif;
+      font-size: clamp(32px, 5vw, 48px);
+      margin: 0 0 8px;
+      color: var(--brass-bright);
+      text-shadow: 0 3px 0 rgba(40, 22, 4, 0.9);
+      line-height: 1.08;
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--cream);
+      margin: 0 0 16px;
+    }
+
+    .formula-chips {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .formula-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(11, 22, 29, 0.8);
+      border: 1px solid var(--border-brass);
+      color: var(--brass-bright);
+    }
+
+    .title-cta-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-start-big {
+      font-family: 'Spectral', serif;
+      font-size: 22px;
+      padding: 12px 32px;
+      min-height: 52px;
+    }
+
+    /* Stage Complete Banner */
+    .stage-complete-card {
+      max-width: 480px;
+      width: 100%;
+      padding: 22px 24px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(20, 42, 46, 0.96), rgba(13, 25, 31, 0.97));
+      border: 3px solid var(--ok);
+      border-radius: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .stage-complete-card h2 {
+      font-family: 'Spectral', serif;
+      font-size: 28px;
+      margin: 0 0 8px;
+      color: var(--brass-bright);
+    }
+
+    .stage-complete-card p {
+      font-size: 15px;
+      line-height: 1.42;
+      margin: 0 0 16px;
+      color: var(--cream);
+    }
+
+    .formula-summary {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      background: rgba(8, 18, 22, 0.78);
+      border: 1px solid rgba(123, 232, 158, 0.45);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 16px;
+      color: var(--ok);
+    }
+
+    /* Responsive tuning for ~820px editor pane & 844x390 landscape phone */
+    @media (max-width: 960px) {
+      .stage-title {
+        display: none;
+      }
+      .prompt-banner {
+        font-size: 13px;
+        padding: 6px 10px;
+      }
+      .telemetry-strip {
+        font-size: 12px;
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .control-dock {
+        padding: 6px 10px;
+        gap: 6px;
+      }
+      .slider-group input[type="range"] {
+        width: 110px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      #hud-layer {
+        padding: 6px 10px;
+        gap: 4px;
+      }
+      .prompt-banner {
+        font-size: 12.5px;
+        padding: 4px 10px;
+      }
+      .btn-brass {
+        padding: 6px 10px;
+        font-size: 13px;
+        min-height: 40px;
+      }
+      .title-card {
+        padding: 14px 18px;
+      }
+      .title-card h1 {
+        font-size: 30px;
+      }
+      .title-sub {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .formula-chips {
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+  <div id="steam-blur-overlay" aria-hidden="true"></div>
+
+  <!-- Title Overlay (over live animated workshop) -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="title-card">
+      <div class="title-eyebrow">Grade 7 Geometry • Clockwork Lab</div>
+      <h1>Pi-Wheel Workshop</h1>
+      <p class="title-sub">
+        Roll polished brass wheels to unroll circumference, slice fountain basins into wedges to prove circle area, and craft custom courtyard tiles!
+      </p>
+      <div class="formula-chips">
+        <span class="formula-chip">C = πd = 2πr</span>
+        <span class="formula-chip">A = πr²</span>
+        <span class="formula-chip">π ≈ 3.14</span>
+      </div>
+      <div class="title-cta-row">
+        <button id="btn-start" class="btn-brass primary btn-start-big" disabled>Enter Workshop</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="hud-top">
+      <div class="hud-brand-group">
+        <div class="plate stage-badge">
+          <span id="hud-stage-pill" class="stage-pill">1 / 6</span>
+          <span id="hud-stage-title" class="stage-title">Belt Calibrator</span>
+        </div>
+        <div class="plate telemetry-strip" id="hud-telemetry">
+          <span class="stat-r" id="stat-r">r = 5</span>
+          <span class="stat-d" id="stat-d">d = 10</span>
+          <span class="stat-pi">π ≈ 3.14</span>
+        </div>
+      </div>
+
+      <div id="hud-prompt" class="plate prompt-banner">
+        Measure the wheel hub, then roll it along the track!
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-hint" class="btn-brass" title="Workshop Hint">Hint</button>
+        <button id="btn-mute" class="btn-brass" title="Toggle Sound">SFX On</button>
+      </div>
+    </div>
+
+    <div id="feedback-toast" class="info" role="status" aria-live="polite"></div>
+
+    <div id="hint-box" class="plate">
+      <div class="hint-head">Inventor's Chalk Note</div>
+      <div id="hint-text"></div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="control-dock" class="plate control-dock"></div>
+    </div>
+  </div>
+
+  <!-- Stage Complete / Grand Victory Modal -->
+  <div id="complete-overlay" class="overlay-screen hidden">
+    <div class="stage-complete-card">
+      <h2 id="complete-heading">Blueprint Verified!</h2>
+      <p id="complete-body"></p>
+      <div id="complete-formula" class="formula-summary"></div>
+      <div class="title-cta-row">
+        <button id="btn-next-stage" class="btn-brass primary">Next Blueprint</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Truss Hinge Workshop</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-ink: #0f1e30;
+      --plate-bg: rgba(14, 28, 44, 0.90);
+      --plate-border: rgba(226, 168, 60, 0.55);
+      --brass: #e6b14a;
+      --brass-bright: #ffd36e;
+      --steel: #b9cad8;
+      --cream: #f4eedc;
+      --emerald: #43d18d;
+      --cyan: #58c9f5;
+      --crimson: #ef5b52;
+      --amber: #f3a83b;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-ink);
+      font-family: 'SpaceMono', monospace;
+      color: var(--cream);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic HUD Overlay */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-plate {
+      background: var(--plate-bg);
+      border: 1.5px solid var(--plate-border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 224, 150, 0.16);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-left-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stat {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .hud-label {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--brass);
+    }
+
+    .hud-value {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--cream);
+    }
+
+    .hud-divider {
+      width: 1px;
+      height: 28px;
+      background: rgba(226, 168, 60, 0.3);
+    }
+
+    .combo-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(230, 177, 74, 0.18);
+      border: 1px solid var(--brass);
+      color: var(--brass-bright);
+      font-weight: 700;
+      font-size: 15px;
+      transition: transform 0.15s ease;
+    }
+
+    .combo-pill.hot {
+      background: rgba(67, 209, 141, 0.22);
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+
+    .hearts-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .heart-pip {
+      color: var(--crimson);
+      text-shadow: 0 0 8px rgba(239, 91, 82, 0.45);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+
+    .heart-pip.lost {
+      opacity: 0.22;
+      color: var(--steel);
+      text-shadow: none;
+    }
+
+    .hud-center-banner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      max-width: 440px;
+      padding: 7px 16px;
+    }
+
+    .contract-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 17px;
+      letter-spacing: 0.06em;
+      color: var(--brass-bright);
+      text-transform: uppercase;
+    }
+
+    .contract-cue {
+      font-size: 13px;
+      color: var(--cream);
+      opacity: 0.94;
+      margin-top: 2px;
+    }
+
+    .hud-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: var(--plate-bg);
+      border: 1.5px solid var(--plate-border);
+      color: var(--cream);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(28, 52, 78, 0.96);
+      border-color: var(--brass-bright);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Tremor Alert Strip */
+    #tremor-alert {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      pointer-events: none;
+      padding: 6px 18px;
+      border-radius: 6px;
+      background: rgba(180, 72, 24, 0.92);
+      border: 1.5px solid var(--brass-bright);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.12em;
+      color: #fff6dc;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #tremor-alert.visible {
+      opacity: 1;
+    }
+
+    /* Verdict & Feedback Dock (Bottom-Center, above or replacing tray when pinned) */
+    #verdict-dock {
+      align-self: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: min(740px, 100%);
+      pointer-events: none;
+      margin-bottom: 4px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #verdict-dock.hidden {
+      display: none;
+    }
+
+    .verdict-prompt {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--brass-bright);
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 6px;
+      padding: 5px 14px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    }
+
+    .verdict-buttons {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+      flex-wrap: nowrap;
+      pointer-events: auto;
+    }
+
+    .verdict-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      flex: 1 1 0;
+      min-height: 54px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      border: 2px solid var(--plate-border);
+      background: rgba(16, 33, 52, 0.94);
+      color: var(--cream);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.12s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+
+    .verdict-btn:hover {
+      transform: translateY(-2px);
+      background: rgba(24, 49, 76, 0.98);
+    }
+
+    .verdict-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .verdict-btn[data-verdict="unique"] {
+      border-color: rgba(67, 209, 141, 0.75);
+    }
+    .verdict-btn[data-verdict="unique"]:hover {
+      border-color: var(--emerald);
+      box-shadow: 0 0 16px rgba(67, 209, 141, 0.32);
+    }
+
+    .verdict-btn[data-verdict="multiple"] {
+      border-color: rgba(88, 201, 245, 0.75);
+    }
+    .verdict-btn[data-verdict="multiple"]:hover {
+      border-color: var(--cyan);
+      box-shadow: 0 0 16px rgba(88, 201, 245, 0.32);
+    }
+
+    .verdict-btn[data-verdict="impossible"] {
+      border-color: rgba(239, 91, 82, 0.78);
+    }
+    .verdict-btn[data-verdict="impossible"]:hover {
+      border-color: var(--crimson);
+      box-shadow: 0 0 16px rgba(239, 91, 82, 0.32);
+    }
+
+    .verdict-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .verdict-sub {
+      font-size: 11px;
+      color: var(--steel);
+    }
+
+    /* Result / Math Explanation Toast */
+    #feedback-banner {
+      align-self: center;
+      max-width: min(680px, 94vw);
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: rgba(12, 24, 38, 0.95);
+      border: 2px solid var(--brass);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: auto;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #feedback-banner.hidden {
+      display: none;
+    }
+
+    #feedback-banner.ok {
+      border-color: var(--emerald);
+    }
+
+    #feedback-banner.bad {
+      border-color: var(--crimson);
+    }
+
+    .feedback-text-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .feedback-heading {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    #feedback-banner.ok .feedback-heading {
+      color: var(--emerald);
+    }
+
+    #feedback-banner.bad .feedback-heading {
+      color: var(--crimson);
+    }
+
+    .feedback-math {
+      font-size: 13px;
+      color: var(--cream);
+      line-height: 1.35;
+    }
+
+    .next-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 2px solid var(--brass-bright);
+      background: linear-gradient(180deg, #e6b14a 0%, #c18625 100%);
+      color: #131f2e;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .next-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    /* Fullscreen Modal Overlays (Title, Game Over, Victory, Help) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 45%, rgba(15, 31, 49, 0.56) 0%, rgba(8, 17, 28, 0.84) 100%);
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .blueprint-card {
+      width: min(560px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: rgba(14, 28, 44, 0.94);
+      border: 2px solid var(--brass);
+      border-radius: 12px;
+      padding: 24px 28px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(244, 238, 220, 0.08);
+      text-align: center;
+      position: relative;
+    }
+
+    .card-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brass);
+      margin-bottom: 6px;
+    }
+
+    .card-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.05;
+      letter-spacing: 0.05em;
+      color: var(--cream);
+      text-transform: uppercase;
+      margin: 0 0 10px 0;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    .card-subtitle {
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--steel);
+      margin: 0 0 16px 0;
+    }
+
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .rule-box {
+      background: rgba(23, 44, 68, 0.78);
+      border: 1px solid rgba(185, 202, 216, 0.25);
+      border-radius: 8px;
+      padding: 9px 10px;
+    }
+
+    .rule-box strong {
+      display: block;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+    }
+
+    .rule-box.u strong { color: var(--emerald); }
+    .rule-box.m strong { color: var(--cyan); }
+    .rule-box.x strong { color: var(--crimson); }
+
+    .rule-box span {
+      display: block;
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--cream);
+      opacity: 0.9;
+    }
+
+    .cta-btn {
+      cursor: pointer;
+      min-width: 220px;
+      min-height: 52px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 2px solid var(--brass-bright);
+      background: linear-gradient(180deg, #ebb853 0%, #c28522 100%);
+      color: #101c2a;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      box-shadow: 0 6px 20px rgba(230, 177, 74, 0.32);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .cta-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .cta-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .high-score-note {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--brass);
+      letter-spacing: 0.08em;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 20px 0;
+    }
+
+    .summary-stat-box {
+      background: rgba(23, 44, 68, 0.8);
+      border: 1px solid rgba(226, 168, 60, 0.35);
+      border-radius: 8px;
+      padding: 10px 8px;
+    }
+
+    .summary-stat-box .hud-value {
+      font-size: 22px;
+      margin-top: 3px;
+    }
+
+    /* Compact Phone Landscape Adjustments (844x390 and similar) */
+    @media (max-height: 460px), (max-width: 780px) {
+      #hud-layer {
+        padding: 6px 10px;
+      }
+      .hud-plate {
+        padding: 5px 10px;
+      }
+      .hud-label {
+        font-size: 10px;
+      }
+      .hud-value {
+        font-size: 15px;
+      }
+      .contract-title {
+        font-size: 14px;
+      }
+      .contract-cue {
+        font-size: 11px;
+      }
+      .verdict-btn {
+        min-height: 44px;
+        padding: 6px 8px;
+      }
+      .verdict-title {
+        font-size: 14px;
+      }
+      .verdict-sub {
+        display: none;
+      }
+      .blueprint-card {
+        padding: 14px 18px;
+      }
+      .card-title {
+        font-size: 26px;
+        margin-bottom: 6px;
+      }
+      .card-subtitle {
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      .rule-grid {
+        margin-bottom: 12px;
+      }
+      .rule-box {
+        padding: 6px 8px;
+      }
+      .cta-btn {
+        min-height: 44px;
+        font-size: 16px;
+        padding: 9px 22px;
+      }
+      #tremor-alert {
+        top: 52px;
+        font-size: 13px;
+        padding: 4px 12px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .hud-center-banner {
+        display: none;
+      }
+      .rule-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="tremor-alert">SEISMIC TREMOR — TESTING TRUSS STABILITY!</div>
+
+  <div id="hud-layer">
+    <div class="hud-top">
+      <div class="hud-plate hud-left-group">
+        <div class="hud-stat">
+          <span class="hud-label">Contract</span>
+          <span class="hud-value" id="hud-contract">1 / 10</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="hud-score">0</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat">
+          <span class="hud-label">Combo</span>
+          <span class="combo-pill" id="hud-combo">x1</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat">
+          <span class="hud-label">Integrity</span>
+          <div class="hearts-row" id="hud-hearts" aria-label="Integrity">
+            <span class="heart-pip">♥</span>
+            <span class="heart-pip">♥</span>
+            <span class="heart-pip">♥</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-plate hud-center-banner" id="hud-banner">
+        <div class="contract-title" id="hud-contract-title">SPAN 01 · SIDE-SIDE-SIDE</div>
+        <div class="contract-cue" id="hud-cue">Tap or drag all 3 steel girders onto the brass pins</div>
+      </div>
+
+      <div class="hud-right-group">
+        <button class="icon-btn" id="btn-help" type="button" aria-label="How to play">?</button>
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle sound">SFX ON</button>
+      </div>
+    </div>
+
+    <div id="verdict-dock" class="hidden">
+      <div class="verdict-prompt" id="verdict-prompt">STAMP ENGINEERING VERDICT</div>
+      <div class="verdict-buttons">
+        <button class="verdict-btn" data-verdict="unique" type="button">
+          <span class="verdict-title">Unique Truss</span>
+          <span class="verdict-sub">1 rigid triangle (SSS / SAS / ASA)</span>
+        </button>
+        <button class="verdict-btn" data-verdict="multiple" type="button">
+          <span class="verdict-title">Many Triangles</span>
+          <span class="verdict-sub">Scalable or 2+ forms (AAA / SSA)</span>
+        </button>
+        <button class="verdict-btn" data-verdict="impossible" type="button">
+          <span class="verdict-title">No Triangle</span>
+          <span class="verdict-sub">Fails to close (a + b ≤ c)</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="feedback-banner" class="hidden">
+      <div class="feedback-text-col">
+        <div class="feedback-heading" id="feedback-heading">TRUSS CERTIFIED!</div>
+        <div class="feedback-math" id="feedback-math">5 + 6 = 11 &gt; 8 — Locks into one unique rigid triangle.</div>
+      </div>
+      <button class="next-btn" id="btn-next" type="button">NEXT SPAN →</button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="blueprint-card">
+      <div class="card-kicker">Civil Engineering Drafting Jig · Grade 7 Geometry</div>
+      <h1 class="card-title">Truss Hinge Workshop</h1>
+      <p class="card-subtitle">
+        Pin steel girders and brass angle brackets onto the live hinge board to test the
+        <strong>Triangle Inequality Theorem</strong> and certify bridge trusses for load testing!
+      </p>
+      <div class="rule-grid">
+        <div class="rule-box u">
+          <strong>UNIQUE TRUSS</strong>
+          <span>Locks rigid into exactly 1 triangle (a + b &gt; c, SSS, SAS, ASA).</span>
+        </div>
+        <div class="rule-box m">
+          <strong>MANY TRIANGLES</strong>
+          <span>Flexible similar sizes (AAA) or 2 valid snap shapes (SSA).</span>
+        </div>
+        <div class="rule-box x">
+          <strong>NO TRIANGLE</strong>
+          <span>Short girders fall flat (a + b ≤ c) or angles ≥ 180°.</span>
+        </div>
+      </div>
+      <button class="cta-btn" id="btn-start" type="button" disabled>LOADING JIG...</button>
+      <div class="high-score-note" id="title-best">BEST SCORE: 0</div>
+    </div>
+  </div>
+
+  <!-- Game Over / Shift Complete Overlay -->
+  <div id="end-overlay" class="overlay-screen hidden">
+    <div class="blueprint-card">
+      <div class="card-kicker" id="end-kicker">SHIFT REPORT</div>
+      <h2 class="card-title" id="end-title">SHIFT COMPLETE!</h2>
+      <p class="card-subtitle" id="end-subtitle">Every bridge span has been tested and certified.</p>
+      <div class="summary-stats">
+        <div class="summary-stat-box">
+          <div class="hud-label">Score</div>
+          <div class="hud-value" id="end-score">0</div>
+        </div>
+        <div class="summary-stat-box">
+          <div class="hud-label">Best Combo</div>
+          <div class="hud-value" id="end-combo">x1</div>
+        </div>
+        <div class="summary-stat-box">
+          <div class="hud-label">High Score</div>
+          <div class="hud-value" id="end-best">0</div>
+        </div>
+      </div>
+      <button class="cta-btn" id="btn-restart" type="button">NEW SHIFT</button>
+    </div>
+  </div>
+
+  <!-- Quick Help Overlay -->
+  <div id="help-overlay" class="overlay-screen hidden">
+    <div class="blueprint-card">
+      <div class="card-kicker">Apprentice Field Manual</div>
+      <h2 class="card-title">How To Test A Truss</h2>
+      <p class="card-subtitle">
+        <strong>1. Pin Parts:</strong> Tap or drag all 3 steel girders / angle brackets from the tray onto the brass pivot pins.<br>
+        <strong>2. Watch The Hinge:</strong> Rigid trusses spark &amp; lock, similar trusses scale smoothly, and impossible spans fall flat.<br>
+        <strong>3. Stamp Verdict:</strong> Pick <em>Unique</em>, <em>Many Triangles</em>, or <em>No Triangle</em> to run the flatbed truck load test!
+      </p>
+      <button class="cta-btn" id="btn-close-help" type="button">BACK TO JIG</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Blueprint Scale Studio</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Diegetic Architectural Drafting Overlay -->
+  <div id="ui-layer" class="ui-layer">
+    <!-- Top HUD Bar (visible during playing) -->
+    <header id="hud-top" class="hud-top hidden">
+      <div class="hud-plate hud-commission">
+        <span class="hud-kicker">COMMISSION</span>
+        <span id="hud-commission-name" class="hud-value">1/6 • Sunlit Courtyard</span>
+      </div>
+
+      <div class="hud-plate hud-scale-legend">
+        <span class="hud-kicker">SCALE LEGEND</span>
+        <span id="hud-scale-text" class="hud-scale-value">1 cm = 2 m</span>
+      </div>
+
+      <div class="hud-right-group">
+        <div class="hud-plate hud-stat">
+          <span class="hud-kicker">RIBBONS</span>
+          <span id="hud-ribbons" class="hud-value hud-gold">0 / 18</span>
+        </div>
+        <div class="hud-plate hud-stat">
+          <span class="hud-kicker">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-plate hud-stat hud-timer-plate">
+          <span class="hud-kicker">TIME</span>
+          <span id="hud-timer" class="hud-value">0:00</span>
+        </div>
+        <button id="btn-mute" class="brass-icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound (M)">
+          <span id="mute-icon">♪</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Feedback Toast / Math Insight Banner -->
+    <div id="feedback-banner" class="feedback-banner hidden" role="status" aria-live="polite">
+      <div id="feedback-title" class="feedback-title"></div>
+      <div id="feedback-detail" class="feedback-detail"></div>
+    </div>
+
+    <!-- Bottom Workbench Control Dock -->
+    <footer id="hud-bottom" class="hud-bottom hidden">
+      <!-- Phase 1: Length Scaling Controls -->
+      <div id="phase-length-panel" class="workbench-panel">
+        <div class="workbench-step-badge">
+          <span class="step-pill">STEP 1</span>
+          <span id="length-instruction" class="step-desc">Scale plaza lengths by k</span>
+        </div>
+
+        <div class="stepper-group">
+          <div class="stepper-box">
+            <span class="stepper-label">WIDTH (m)</span>
+            <div class="stepper-controls">
+              <button id="btn-w-dec" class="brass-step-btn" type="button" aria-label="Decrease Width">−</button>
+              <span id="val-width" class="stepper-readout">4 m</span>
+              <button id="btn-w-inc" class="brass-step-btn" type="button" aria-label="Increase Width">+</button>
+            </div>
+          </div>
+
+          <div class="stepper-box">
+            <span class="stepper-label">LENGTH (m)</span>
+            <div class="stepper-controls">
+              <button id="btn-l-dec" class="brass-step-btn" type="button" aria-label="Decrease Length">−</button>
+              <span id="val-length" class="stepper-readout">4 m</span>
+              <button id="btn-l-inc" class="brass-step-btn" type="button" aria-label="Increase Length">+</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-lock-dims" class="brass-cta-btn" type="button">Lock Dimensions</button>
+      </div>
+
+      <!-- Phase 2: Area Scaling / Paving Order Controls -->
+      <div id="phase-area-panel" class="workbench-panel hidden">
+        <div class="workbench-step-badge">
+          <span class="step-pill step-pill-gold">STEP 2</span>
+          <span id="area-instruction" class="step-desc">Order exact paving stones (m²)</span>
+        </div>
+
+        <div class="area-order-controls">
+          <div class="area-stepper-row">
+            <button id="btn-area-m10" class="brass-step-btn brass-step-sm" type="button" aria-label="Minus 10">−10</button>
+            <button id="btn-area-m1" class="brass-step-btn" type="button" aria-label="Minus 1">−1</button>
+            <div class="area-readout-box">
+              <span id="val-area" class="area-readout">12 m²</span>
+            </div>
+            <button id="btn-area-p1" class="brass-step-btn" type="button" aria-label="Plus 1">+1</button>
+            <button id="btn-area-p10" class="brass-step-btn brass-step-sm" type="button" aria-label="Plus 10">+10</button>
+          </div>
+          <input id="slider-area" class="brass-slider" type="range" min="1" max="500" value="12" aria-label="Paving Stone Area">
+        </div>
+
+        <button id="btn-deliver-paving" class="brass-cta-btn brass-cta-gold" type="button">Deliver Paving</button>
+      </div>
+
+      <!-- Phase 3: Parade celebration status -->
+      <div id="phase-parade-panel" class="workbench-panel hidden">
+        <div class="parade-status-text">Paving Parade in progress — laying travertine stones!</div>
+      </div>
+    </footer>
+
+    <!-- Title Overlay (over live animated drafting table) -->
+    <section id="title-overlay" class="modal-backdrop">
+      <div class="vellum-card title-card">
+        <div class="card-corner-tl"></div>
+        <div class="card-corner-tr"></div>
+        <div class="card-corner-bl"></div>
+        <div class="card-corner-br"></div>
+
+        <div class="title-eyebrow">ARCHITECTURAL SCALE MODEL WORKSHOP</div>
+        <h1 class="title-heading">Blueprint Scale Studio</h1>
+        <p class="title-subtitle">
+          Convert miniature tabletop blueprints into full-scale plazas.<br>
+          <strong>Lengths scale by k</strong> — but <strong>paving areas scale by k²</strong>!
+        </p>
+
+        <div class="title-rule-strip">
+          <div class="rule-chip">
+            <span class="rule-label">LENGTH</span>
+            <span class="rule-math">L × k</span>
+          </div>
+          <div class="rule-chip">
+            <span class="rule-label">AREA</span>
+            <span class="rule-math">A × k²</span>
+          </div>
+          <div class="rule-chip">
+            <span class="rule-label">COMMISSIONS</span>
+            <span class="rule-math">6 Plazas</span>
+          </div>
+        </div>
+
+        <button id="btn-start" class="brass-cta-btn brass-cta-large" type="button" disabled>
+          Loading Studio…
+        </button>
+        <div id="title-control-hint" class="title-hint">Drag brass handles or use steppers • 1 cm → k m</div>
+      </div>
+    </section>
+
+    <!-- Commission Complete Modal -->
+    <section id="complete-modal" class="modal-backdrop hidden">
+      <div class="vellum-card summary-card">
+        <div class="title-eyebrow">COMMISSION APPROVED</div>
+        <h2 id="complete-title" class="summary-heading">Sunlit Courtyard</h2>
+
+        <div id="complete-ribbons" class="ribbon-row"></div>
+
+        <div class="math-recap-box">
+          <div class="recap-row">
+            <span>Scale Factor</span>
+            <strong id="recap-scale">1 cm = 2 m (k = 2)</strong>
+          </div>
+          <div class="recap-row">
+            <span>Length Scaling (× k)</span>
+            <strong id="recap-lengths">3×2 cm → 6×4 m</strong>
+          </div>
+          <div class="recap-row">
+            <span>Area Scaling (× k²)</span>
+            <strong id="recap-area">6 cm² × 4 = 24 m²</strong>
+          </div>
+          <div class="recap-row recap-highlight">
+            <span>Commission Bonus</span>
+            <strong id="recap-bonus">+350 pts</strong>
+          </div>
+        </div>
+
+        <button id="btn-next-commission" class="brass-cta-btn brass-cta-large" type="button">
+          Next Commission
+        </button>
+      </div>
+    </section>
+
+    <!-- Grand Portfolio Victory Modal -->
+    <section id="victory-modal" class="modal-backdrop hidden">
+      <div class="vellum-card summary-card">
+        <div class="title-eyebrow">PORTFOLIO COMPLETE</div>
+        <h2 class="summary-heading">Master Scale Architect</h2>
+        <p class="victory-sub">All 6 full-scale city plazas paved to perfection!</p>
+
+        <div class="math-recap-box">
+          <div class="recap-row">
+            <span>Total Score</span>
+            <strong id="victory-score">0</strong>
+          </div>
+          <div class="recap-row">
+            <span>Golden Ribbons</span>
+            <strong id="victory-ribbons">0 / 18</strong>
+          </div>
+          <div class="recap-row">
+            <span>Studio Time</span>
+            <strong id="victory-time">0:00</strong>
+          </div>
+        </div>
+
+        <button id="btn-restart" class="brass-cta-btn brass-cta-large" type="button">
+          Draft New Portfolio
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Decimal Signal Decoder</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <div id="station-shell" class="station-shell modal-open">
+    <!-- Top Brass Telemetry Bar -->
+    <header class="telemetry-bar">
+      <div class="telemetry-left">
+        <span class="station-title">DECIMAL SIGNAL DECODER</span>
+        <span id="shift-badge" class="brass-pill">SHIFT I · 1/5</span>
+      </div>
+
+      <div class="telemetry-center" aria-label="Signal Stability">
+        <span class="meter-label">STABILITY</span>
+        <div id="stability-bars" class="stability-bars">
+          <span class="stab-bar active"></span>
+          <span class="stab-bar active"></span>
+          <span class="stab-bar active"></span>
+        </div>
+      </div>
+
+      <div class="telemetry-right">
+        <div class="counter-box">
+          <span class="counter-label">STREAK</span>
+          <span id="streak-counter" class="counter-val">×0</span>
+        </div>
+        <div class="counter-box">
+          <span class="counter-label">SCORE</span>
+          <span id="score-counter" class="counter-val">0000</span>
+        </div>
+        <button id="mute-btn" class="brass-btn icon-btn" type="button" aria-label="Toggle Sound">
+          <span id="mute-label">SFX ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Console Workspace -->
+    <main class="console-grid">
+      <!-- Left Primary Decoding Bay -->
+      <section class="decoding-bay">
+        <!-- Oscilloscope + Decimal Ribbon Unit -->
+        <div class="instrument-panel scope-panel">
+          <div class="panel-header">
+            <div class="signal-meta">
+              <span id="callsign-tag" class="callsign-tag">TX-104</span>
+              <span id="freq-tag" class="freq-tag">42.5 MHz</span>
+            </div>
+            <div class="fraction-plate" aria-label="Incoming Fraction">
+              <span class="plate-caption">FREQUENCY</span>
+              <span id="fraction-display" class="fraction-readout">1 / 4</span>
+            </div>
+            <div id="status-banner" class="status-banner status-idle">STEP TO DECODE</div>
+          </div>
+
+          <div class="crt-housing">
+            <canvas id="scope-canvas" class="scope-canvas"></canvas>
+
+            <div class="ribbon-zone">
+              <div class="ribbon-row">
+                <div id="decimal-ribbon" class="decimal-ribbon" role="group" aria-label="Decimal Stream Ribbon">
+                  <!-- Populated dynamically: integer part + '.' + clickable/draggable digit cells -->
+                </div>
+                <button id="clear-bar-btn" class="clear-bar-btn" type="button" title="Clear repeat bar">CLEAR BAR</button>
+              </div>
+              <div id="ribbon-hint" class="ribbon-hint">Press STEP to decode digits. Drag or tap digits to place the repeat bar.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Long-Division Engine -->
+        <div class="instrument-panel division-panel">
+          <div class="division-header">
+            <span class="panel-title">LONG-DIVISION CYCLE ENGINE</span>
+            <div id="initial-rem-chip" class="initial-rem-chip">
+              <span class="rem-tag">START R<sub>0</sub></span>
+              <strong id="initial-rem-val">1</strong>
+            </div>
+          </div>
+          <div id="division-steps" class="division-steps" aria-live="polite">
+            <!-- Populated dynamically with step cards -->
+          </div>
+        </div>
+
+        <!-- Tactile Brass Action Deck -->
+        <div class="control-deck">
+          <button id="step-btn" class="telegraph-btn btn-step" type="button">
+            <span class="btn-main">STEP DIVISION</span>
+            <span class="btn-key" data-touch-hide="true">SPACE</span>
+          </button>
+          <button id="term-btn" class="telegraph-btn btn-term" type="button">
+            <span class="btn-main">TERMINATING</span>
+            <span class="btn-key" data-touch-hide="true">T</span>
+          </button>
+          <button id="lock-btn" class="telegraph-btn btn-lock" type="button" disabled>
+            <span class="btn-main">LOCK REPEAT BAR</span>
+            <span class="btn-key" data-touch-hide="true">L</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Instrument Rack: Brass Needle Gauge + Ticker Ledger -->
+      <aside class="instrument-rack">
+        <div class="instrument-panel gauge-panel">
+          <div class="panel-title-row">
+            <span class="panel-title">CYCLE DETECTOR</span>
+            <span id="gauge-status-tag" class="gauge-tag">STANDBY</span>
+          </div>
+          <div class="gauge-wrap">
+            <canvas id="gauge-canvas" class="gauge-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="instrument-panel ledger-panel">
+          <div class="panel-title-row">
+            <span class="panel-title">BRASS LEDGER</span>
+            <span id="ledger-count" class="gauge-tag">0 PUNCHED</span>
+          </div>
+          <div id="ledger-tape" class="ledger-tape">
+            <div class="ledger-empty">Decoded signals punch onto tape here.</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Title Start Overlay -->
+    <div id="title-overlay" class="modal-overlay active">
+      <div class="brass-modal title-modal">
+        <img src="assets/sprites/station_emblem.png" alt="Telegraph Station Emblem" class="title-emblem">
+        <h1 class="modal-title">DECIMAL SIGNAL DECODER</h1>
+        <p class="modal-copy">
+          Step through the long-division engine to decode fractional radio frequencies.
+          Spot clean terminations or snap the <strong>vinculum bar</strong> over the exact repeating block when the needle jumps.
+        </p>
+        <div id="title-highscore" class="title-highscore hidden">BEST SCORE: 0000</div>
+        <button id="start-btn" class="telegraph-btn btn-primary-start" type="button">
+          BEGIN WATCH
+        </button>
+      </div>
+    </div>
+
+    <!-- Static Overload Frequency Retuning Overlay -->
+    <div id="overload-overlay" class="modal-overlay">
+      <div class="brass-modal overload-modal">
+        <div class="overload-badge">STATIC OVERLOAD — SIGNAL LOST</div>
+        <h2 class="modal-subtitle">RETUNE FREQUENCY DIAL</h2>
+        <p id="overload-instruction" class="modal-copy">
+          Turn the brass dial into the glowing green target band to clear radio static.
+        </p>
+        <div class="dial-stage">
+          <canvas id="dial-canvas" class="dial-canvas"></canvas>
+          <div class="dial-readout-col">
+            <div class="dial-target-box">
+              <span class="counter-label">TARGET BAND</span>
+              <span id="dial-target-val" class="dial-target-val">69.3 MHz</span>
+            </div>
+            <div class="dial-meter-box">
+              <span class="counter-label">CARRIER LOCK</span>
+              <div class="lock-bar-track">
+                <div id="dial-lock-fill" class="lock-bar-fill"></div>
+              </div>
+            </div>
+            <div class="dial-hint" data-touch-copy="Drag the dial into the green zone">
+              Drag dial or press ← / → to lock carrier
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shift Complete Overlay -->
+    <div id="shift-overlay" class="modal-overlay">
+      <div class="brass-modal shift-modal">
+        <div class="shift-stamp">WATCH SHIFT CLEARED</div>
+        <h2 id="shift-complete-title" class="modal-subtitle">SHIFT I COMPLETE</h2>
+        <p id="shift-complete-copy" class="modal-copy">
+          All 5 fractional transmissions verified and punched to the brass ledger.
+        </p>
+        <div class="shift-stats-row">
+          <div class="shift-stat">
+            <span class="counter-label">SCORE</span>
+            <strong id="shift-stat-score">0000</strong>
+          </div>
+          <div class="shift-stat">
+            <span class="counter-label">STREAK</span>
+            <strong id="shift-stat-streak">×0</strong>
+          </div>
+          <div class="shift-stat">
+            <span class="counter-label">HIGH SCORE</span>
+            <strong id="shift-stat-best">0000</strong>
+          </div>
+        </div>
+        <button id="next-shift-btn" class="telegraph-btn btn-primary-start" type="button">
+          START NEXT SHIFT
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

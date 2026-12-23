@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Polarity Sub Navigator</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #041524;
+      --panel-bg: rgba(5, 22, 38, 0.88);
+      --panel-border: rgba(56, 217, 245, 0.35);
+      --cyan: #38e8ff;
+      --cyan-dim: rgba(56, 232, 255, 0.16);
+      --amber: #ff9f2e;
+      --amber-dim: rgba(255, 159, 46, 0.18);
+      --yellow: #ffd43b;
+      --danger: #ff5964;
+      --success: #34f5a8;
+      --text-main: #eaf7ff;
+      --text-muted: #8bb8cf;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Telemetry Bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .hud-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .target-plate {
+      border-color: rgba(56, 232, 255, 0.7);
+      background: rgba(6, 32, 52, 0.92);
+    }
+
+    .target-plate .hud-value {
+      color: var(--cyan);
+      font-size: 18px;
+    }
+
+    .target-plate.neg .hud-value {
+      color: var(--amber);
+    }
+
+    .target-plate.neg {
+      border-color: rgba(255, 159, 46, 0.75);
+    }
+
+    .icon-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      border-radius: 8px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--cyan);
+      background: rgba(12, 46, 72, 0.95);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Mid-screen Feedback Banner (non-blocking above console) */
+    #feedback-banner {
+      align-self: center;
+      max-width: 560px;
+      width: min(92vw, 560px);
+      background: rgba(4, 20, 35, 0.94);
+      border: 2px solid var(--cyan);
+      border-radius: 12px;
+      padding: 14px 18px;
+      text-align: center;
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      margin-top: auto;
+      margin-bottom: 12px;
+    }
+
+    #feedback-banner.success {
+      border-color: var(--success);
+    }
+
+    #feedback-banner.danger {
+      border-color: var(--danger);
+    }
+
+    #feedback-banner.warn {
+      border-color: var(--amber);
+    }
+
+    #feedback-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin: 0 0 4px;
+      text-transform: uppercase;
+    }
+
+    #feedback-detail {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin: 0 0 12px;
+      line-height: 1.4;
+    }
+
+    #feedback-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Bottom Deck Console */
+    #deck-console {
+      background: rgba(4, 19, 33, 0.92);
+      border: 1px solid rgba(56, 232, 255, 0.42);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 -4px 28px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(56, 232, 255, 0.18);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 1080px;
+      width: 100%;
+      align-self: center;
+    }
+
+    .console-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Equation Builder */
+    #equation-display {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: 'SpaceMono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .eq-token {
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(16, 44, 68, 0.8);
+      border: 1px solid rgba(139, 184, 207, 0.3);
+      color: var(--text-main);
+    }
+
+    .eq-token.pos {
+      border-color: rgba(56, 232, 255, 0.5);
+      color: var(--cyan);
+    }
+
+    .eq-token.neg {
+      border-color: rgba(255, 159, 46, 0.55);
+      color: var(--amber);
+    }
+
+    .eq-op {
+      color: var(--yellow);
+      font-size: 20px;
+      padding: 0 2px;
+    }
+
+    .eq-paren {
+      color: var(--text-muted);
+      font-size: 20px;
+    }
+
+    .eq-slot {
+      min-width: 74px;
+      min-height: 40px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      border: 2px dashed rgba(255, 212, 59, 0.7);
+      background: rgba(255, 212, 59, 0.1);
+      color: var(--yellow);
+      font-family: 'SpaceMono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .eq-slot.active {
+      border-style: solid;
+      border-color: var(--yellow);
+      box-shadow: 0 0 12px rgba(255, 212, 59, 0.45);
+      background: rgba(255, 212, 59, 0.18);
+    }
+
+    .eq-slot.filled.pos {
+      border-style: solid;
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
+      color: var(--cyan);
+    }
+
+    .eq-slot.filled.neg {
+      border-style: solid;
+      border-color: var(--amber);
+      background: var(--amber-dim);
+      color: var(--amber);
+    }
+
+    .eq-slot.pulse-step, .eq-token.pulse-step {
+      transform: scale(1.12);
+      box-shadow: 0 0 18px rgba(255, 212, 59, 0.85);
+    }
+
+    /* Polarity Cascade Strip */
+    #polarity-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      background: rgba(7, 27, 45, 0.78);
+      border: 1px solid rgba(56, 232, 255, 0.22);
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    .pol-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .pol-badge.pos {
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 232, 255, 0.45);
+    }
+
+    .pol-badge.neg {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border: 1px solid rgba(255, 159, 46, 0.55);
+    }
+
+    .pol-summary {
+      color: var(--text-main);
+      font-weight: 700;
+      margin-left: auto;
+    }
+
+    /* Bottom Row: Factor Chips + Action Buttons */
+    .console-bottom-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    #chip-bank {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+
+    .factor-chip {
+      position: relative;
+      min-width: 62px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1.5px solid rgba(56, 232, 255, 0.5);
+      background: rgba(8, 36, 58, 0.9);
+      color: var(--cyan);
+      transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .factor-chip.neg {
+      border-color: rgba(255, 159, 46, 0.65);
+      background: rgba(48, 28, 12, 0.85);
+      color: var(--amber);
+    }
+
+    .factor-chip:hover, .factor-chip:focus-visible {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 14px rgba(56, 232, 255, 0.35);
+      outline: none;
+    }
+
+    .factor-chip.neg:hover, .factor-chip.neg:focus-visible {
+      box-shadow: 0 4px 14px rgba(255, 159, 46, 0.35);
+    }
+
+    .factor-chip:active {
+      transform: scale(0.95);
+    }
+
+    .chip-key {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 9px;
+      font-family: 'ChakraPetch', sans-serif;
+      opacity: 0.65;
+    }
+
+    @media (pointer: coarse) {
+      .chip-key {
+        display: none;
+      }
+    }
+
+    .console-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      min-height: 46px;
+      padding: 8px 20px;
+      border-radius: 8px;
+      border: 2px solid var(--yellow);
+      background: linear-gradient(180deg, #ffe066 0%, #f5b800 100%);
+      color: #081624;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(255, 212, 59, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      min-height: 46px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(139, 184, 207, 0.45);
+      background: rgba(10, 32, 52, 0.9);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--cyan);
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.96);
+    }
+
+    /* Title Overlay over Live Animated World */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(4, 24, 42, 0.35), rgba(2, 12, 22, 0.78));
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 540px;
+      width: min(92vw, 540px);
+      background: rgba(4, 20, 36, 0.9);
+      border: 2px solid rgba(56, 232, 255, 0.55);
+      border-radius: 16px;
+      padding: 24px 28px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(56, 232, 255, 0.25);
+      backdrop-filter: blur(8px);
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.08;
+      margin: 0 0 10px;
+      color: var(--yellow);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-shadow: 0 2px 14px rgba(255, 212, 59, 0.35);
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-main);
+      margin: 0 0 16px;
+    }
+
+    .rule-pills {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .rule-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(10, 38, 60, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      color: var(--text-main);
+    }
+
+    .rule-pill strong.pos { color: var(--cyan); }
+    .rule-pill strong.neg { color: var(--amber); }
+
+    #start-btn {
+      font-size: 18px;
+      padding: 12px 32px;
+      min-height: 52px;
+    }
+
+    /* Compact mobile landscape adjustments */
+    @media (max-height: 460px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .hud-plate {
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      .hud-label {
+        font-size: 10px;
+      }
+      .hud-value, .target-plate .hud-value {
+        font-size: 14px;
+      }
+      #deck-console {
+        padding: 6px 10px;
+        gap: 5px;
+      }
+      #equation-display {
+        font-size: 15px;
+      }
+      .eq-slot {
+        min-width: 60px;
+        min-height: 36px;
+        font-size: 15px;
+      }
+      .factor-chip {
+        min-width: 52px;
+        min-height: 40px;
+        padding: 4px 8px;
+        font-size: 14px;
+      }
+      #polarity-strip {
+        padding: 3px 8px;
+        font-size: 11px;
+      }
+      .title-card {
+        padding: 14px 18px;
+      }
+      .title-sub {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .rule-pills {
+        margin-bottom: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay (over live animated underwater world) -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">Deep-Sea Robotics Deck Console</div>
+      <h1 class="title-heading">Polarity Sub Navigator</h1>
+      <p class="title-sub">
+        Program signed multiplication &amp; division thrusters to guide your submarine drone to each target buoy—and avoid drifting kelp!
+      </p>
+      <div class="rule-pills">
+        <span class="rule-pill"><strong class="neg">1 Negative (Odd)</strong> → Flip 180° Left</span>
+        <span class="rule-pill"><strong class="pos">2 Negatives (Even)</strong> → Flip Twice (+Right)</span>
+      </div>
+      <button id="start-btn" class="btn-primary interactive" type="button">Deploy Drone</button>
+    </div>
+  </div>
+
+  <!-- In-Game HUD & Deck Console -->
+  <div id="ui-layer" class="hidden">
+    <!-- Top Telemetry Bar -->
+    <div id="top-hud">
+      <div class="hud-group">
+        <div class="hud-plate">
+          <div>
+            <div class="hud-label">Sector</div>
+            <div class="hud-value" id="hud-level">1 / 8</div>
+          </div>
+          <div>
+            <div class="hud-label" id="hud-sector-name">Polarity Check</div>
+            <div class="hud-value" id="hud-score">SCORE 0</div>
+          </div>
+        </div>
+        <div class="hud-plate target-plate" id="hud-target-plate">
+          <div class="hud-label">Target Buoy</div>
+          <div class="hud-value" id="hud-target">-12</div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-plate">
+          <div class="hud-label">Current</div>
+          <div class="hud-value" id="hud-current">0.4 kt →</div>
+        </div>
+        <button id="mute-btn" class="icon-btn interactive" type="button" aria-label="Toggle audio">AUDIO ON</button>
+      </div>
+    </div>
+
+    <!-- Non-blocking Outcome Banner -->
+    <div id="feedback-banner" class="interactive hidden">
+      <h2 id="feedback-title">Buoy Captured!</h2>
+      <p id="feedback-detail">Exact hit at -12.</p>
+      <div id="feedback-actions">
+        <button id="feedback-primary-btn" class="btn-primary" type="button">Next Sector</button>
+        <button id="feedback-secondary-btn" class="btn-secondary hidden" type="button">Retry</button>
+      </div>
+    </div>
+
+    <!-- Bottom Deck Console -->
+    <div id="deck-console" class="interactive">
+      <div class="console-top-row">
+        <div id="equation-display" aria-label="Thruster equation"></div>
+        <div id="polarity-strip" aria-live="polite"></div>
+      </div>
+      <div class="console-bottom-row">
+        <div id="chip-bank" role="group" aria-label="Factor chips"></div>
+        <div class="console-actions">
+          <button id="reset-btn" class="btn-secondary" type="button">Reset</button>
+          <button id="launch-btn" class="btn-primary" type="button" disabled>Launch</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

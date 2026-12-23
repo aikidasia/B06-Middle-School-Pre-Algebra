@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Harbor Balance Crane</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --navy-deep: #0b1929;
+      --navy-panel: rgba(11, 25, 41, 0.88);
+      --navy-border: #2a4d6e;
+      --steel-light: #9ec5e0;
+      --amber: #f59e0b;
+      --amber-bright: #fbbf24;
+      --orange-safety: #f97316;
+      --cyan-glow: #22d3ee;
+      --teal-neg: #0d9488;
+      --green-ok: #10b981;
+      --red-warn: #ef4444;
+      --cream: #f8fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0b1929;
+      font-family: 'Chakra Petch', sans-serif;
+      color: var(--cream);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* TOP HUD */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--navy-panel);
+      border: 2px solid var(--navy-border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--steel-light);
+    }
+
+    .hud-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--cream);
+    }
+
+    .hud-value.amber { color: var(--amber-bright); }
+    .hud-value.cyan { color: var(--cyan-glow); }
+    .hud-value.danger { color: #fca5a5; }
+
+    .ship-tag {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--amber-bright);
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      min-height: 40px;
+      min-width: 44px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 2px solid var(--navy-border);
+      background: var(--navy-panel);
+      color: var(--cream);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-btn:hover {
+      border-color: var(--cyan-glow);
+      background: rgba(18, 42, 68, 0.95);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hud-btn.reset-btn {
+      border-color: var(--amber);
+      color: var(--amber-bright);
+    }
+
+    .hud-btn.reset-btn.pulse {
+      animation: pulseWarn 0.8s infinite alternate;
+      background: rgba(180, 83, 9, 0.72);
+      color: #fef3c7;
+      border-color: #fde68a;
+    }
+
+    @keyframes pulseWarn {
+      from { box-shadow: 0 0 6px rgba(245, 158, 11, 0.5); }
+      to { box-shadow: 0 0 18px rgba(251, 191, 36, 0.95); }
+    }
+
+    #ui-top-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    /* GLOWING EQUATION BANNER */
+    #banner-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    #equation-banner {
+      background: linear-gradient(180deg, rgba(9, 24, 42, 0.94) 0%, rgba(15, 36, 58, 0.92) 100%);
+      border: 2px solid var(--cyan-glow);
+      border-radius: 12px;
+      padding: 6px 22px;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.25), 0 6px 18px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-width: 260px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    #equation-banner.tilted {
+      border-color: var(--red-warn);
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.45), 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    #equation-banner.solved {
+      border-color: var(--green-ok);
+      box-shadow: 0 0 26px rgba(16, 185, 129, 0.5), 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    #equation-text {
+      font-family: 'Space Mono', monospace;
+      font-size: clamp(20px, 3vw, 32px);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #e0f9ff;
+      text-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+      line-height: 1.15;
+    }
+
+    #equation-sub {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--steel-light);
+    }
+
+    #feedback-banner {
+      background: rgba(11, 25, 41, 0.92);
+      border: 1.5px solid var(--navy-border);
+      border-radius: 8px;
+      padding: 4px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cream);
+      text-align: center;
+      max-width: min(640px, 92vw);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    #feedback-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #feedback-banner.ok {
+      border-color: var(--green-ok);
+      color: #a7f3d0;
+    }
+
+    #feedback-banner.warn {
+      border-color: var(--red-warn);
+      color: #fecaca;
+    }
+
+    /* SHIP ARRIVAL TOAST */
+    #ship-banner {
+      position: fixed;
+      top: 44%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: linear-gradient(135deg, rgba(11, 25, 41, 0.95), rgba(20, 48, 76, 0.95));
+      border: 2px solid var(--amber-bright);
+      border-radius: 14px;
+      padding: 12px 24px;
+      text-align: center;
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6), 0 0 24px rgba(245, 158, 11, 0.3);
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    #ship-banner-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber-bright);
+    }
+
+    #ship-banner-sub {
+      font-size: 14px;
+      color: #dbeafe;
+      margin-top: 4px;
+    }
+
+    /* BOTTOM CONTROL CONSOLE */
+    #control-console {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    .console-plate {
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(13, 30, 49, 0.93) 0%, rgba(8, 20, 34, 0.96) 100%);
+      border: 2px solid var(--navy-border);
+      border-top: 3px solid var(--amber);
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      max-width: 100%;
+    }
+
+    #mode-toggle {
+      cursor: pointer;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 2px solid var(--cyan-glow);
+      background: rgba(34, 211, 238, 0.14);
+      color: #cffafe;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+      transition: all 0.15s ease;
+    }
+
+    #mode-toggle.one-side {
+      border-color: var(--orange-safety);
+      background: rgba(249, 115, 22, 0.22);
+      color: #ffedd5;
+    }
+
+    .mode-sub {
+      font-size: 10px;
+      opacity: 0.85;
+    }
+
+    #ops-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .op-btn {
+      cursor: pointer;
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      font-size: 18px;
+      min-width: 78px;
+      min-height: 46px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 2px solid #3b6b94;
+      background: linear-gradient(180deg, #1b3b5c 0%, #10263d 100%);
+      color: #f8fafc;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      box-shadow: 0 3px 0 #081524, 0 4px 10px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .op-btn:hover:not(:disabled) {
+      border-color: var(--amber-bright);
+      background: linear-gradient(180deg, #244d75 0%, #163352 100%);
+    }
+
+    .op-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #081524;
+    }
+
+    .op-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .op-btn.ballast-op {
+      border-color: #d97706;
+    }
+
+    .op-btn.factor-op {
+      border-color: #0891b2;
+    }
+
+    .op-key {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--steel-light);
+      letter-spacing: 0.05em;
+    }
+
+    @media (pointer: coarse) {
+      .op-key { display: none; }
+    }
+
+    /* TITLE & SUMMARY OVERLAYS */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(11, 25, 41, 0.38) 0%, rgba(7, 17, 29, 0.78) 100%);
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, rgba(12, 29, 48, 0.95) 0%, rgba(8, 20, 34, 0.97) 100%);
+      border: 2.5px solid var(--amber);
+      border-radius: 16px;
+      padding: 24px 28px;
+      max-width: 540px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 28px rgba(245, 158, 11, 0.2);
+    }
+
+    .modal-badge {
+      display: inline-block;
+      background: rgba(34, 211, 238, 0.15);
+      border: 1.5px solid var(--cyan-glow);
+      color: var(--cyan-glow);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      font-size: clamp(28px, 4.5vw, 42px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--cream);
+      line-height: 1.08;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-title span {
+      color: var(--amber-bright);
+    }
+
+    .modal-desc {
+      margin-top: 10px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 16px 0 20px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(20, 44, 70, 0.65);
+      border: 1.5px solid var(--navy-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .legend-eq {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cyan-glow);
+      margin-bottom: 3px;
+    }
+
+    .legend-tip {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.3;
+    }
+
+    .cta-btn {
+      cursor: pointer;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 19px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      min-height: 52px;
+      padding: 12px 34px;
+      border-radius: 10px;
+      border: 2px solid #fde68a;
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #0b1929;
+      box-shadow: 0 4px 0 #92400e, 0 8px 22px rgba(245, 158, 11, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .cta-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #92400e;
+    }
+
+    .cta-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .stat-box {
+      background: rgba(20, 44, 70, 0.7);
+      border: 1.5px solid var(--navy-border);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .stat-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--amber-bright);
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--steel-light);
+      margin-top: 2px;
+    }
+
+    /* COMPACT LANDSCAPE PHONE ADJUSTMENTS (e.g. 844x390) */
+    @media (max-height: 460px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .hud-pill {
+        padding: 3px 8px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .hud-btn {
+        min-height: 36px;
+        padding: 4px 9px;
+        font-size: 12px;
+      }
+      #banner-wrap {
+        margin-top: 2px;
+        gap: 3px;
+      }
+      #equation-banner {
+        padding: 4px 14px;
+      }
+      #equation-text {
+        font-size: 20px;
+      }
+      #equation-sub {
+        font-size: 10px;
+      }
+      #feedback-banner {
+        padding: 3px 10px;
+        font-size: 12px;
+      }
+      .console-plate {
+        padding: 5px 10px;
+        gap: 7px;
+      }
+      .op-btn {
+        min-width: 68px;
+        min-height: 44px;
+        padding: 5px 10px;
+        font-size: 16px;
+      }
+      .modal-card {
+        padding: 14px 18px;
+      }
+      .legend-grid {
+        margin: 10px 0 12px;
+      }
+      .modal-desc {
+        font-size: 13px;
+        margin-top: 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <div id="ui-top-stack">
+      <!-- TOP HUD -->
+      <div id="hud-top" class="hidden">
+        <div class="hud-group">
+          <div class="hud-pill">
+            <span class="ship-tag" id="hud-ship">SHIP 1/3 · BULK CARRIER</span>
+            <span class="hud-value cyan" id="hud-progress">1/3</span>
+          </div>
+          <div class="hud-pill hidden" id="hud-timer-pill">
+            <span class="hud-label">TIMER</span>
+            <span class="hud-value amber" id="hud-timer">45s</span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-pill">
+            <span class="hud-label">SCORE</span>
+            <span class="hud-value amber" id="hud-score">0</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">STREAK</span>
+            <span class="hud-value cyan" id="hud-streak">0</span>
+          </div>
+          <button id="btn-reset" class="hud-btn reset-btn" type="button" title="Snap dock level &amp; reset equation (Zero Penalty)">
+            ⚖ Quick Balance Reset
+          </button>
+          <button id="btn-mute" class="hud-btn" type="button" aria-label="Toggle Mute">
+            🔊
+          </button>
+        </div>
+      </div>
+
+      <!-- GLOWING EQUATION BANNER -->
+      <div id="banner-wrap" class="hidden">
+        <div id="equation-banner">
+          <div id="equation-text">3(x + 4) = 21</div>
+          <div id="equation-sub">STEP 1 OF 2 · PEEL OUTER LAYER</div>
+        </div>
+        <div id="feedback-banner">Choose an inverse operation to apply to both sides.</div>
+      </div>
+    </div>
+
+    <!-- BOTTOM CONTROL CONSOLE -->
+    <div id="control-console" class="hidden">
+      <div class="console-plate">
+        <button id="mode-toggle" type="button" title="Toggle whether operations apply to both sides or left side only">
+          <span id="mode-label">BOTH SIDES</span>
+          <span class="mode-sub" id="mode-sub">BALANCED</span>
+        </button>
+        <div id="ops-row"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHIP ARRIVAL BANNER -->
+  <div id="ship-banner" class="hidden">
+    <div id="ship-banner-title">BULK CARRIER DOCKING</div>
+    <div id="ship-banner-sub">Unpack standard &amp; grouped two-step cargo loads</div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-badge">Grade 7 Math · Reverse-Peel Balance</div>
+      <h1 class="modal-title">Harbor <span>Balance Crane</span></h1>
+      <p class="modal-desc">
+        Operate the port gantry crane to isolate mystery <strong>x</strong> crates. Peel outer layers off <strong>both sides</strong> in reverse order to keep the twin dock platforms level!
+      </p>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <div class="legend-eq">px + q = r</div>
+          <div class="legend-tip">Undo loose ballast (<strong>q</strong>) first, then divide by <strong>p</strong>.</div>
+        </div>
+        <div class="legend-item">
+          <div class="legend-eq">p(x + q) = r</div>
+          <div class="legend-tip">Divide outer strap (<strong>p</strong>) first, then undo ballast (<strong>q</strong>).</div>
+        </div>
+      </div>
+      <button id="btn-start" class="cta-btn" type="button" disabled>LOADING HARBOR...</button>
+    </div>
+  </div>
+
+  <!-- SUMMARY / GAME OVER OVERLAY -->
+  <div id="summary-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-badge" id="summary-badge">PORT SHIFT COMPLETE</div>
+      <h2 class="modal-title" id="summary-title">Harbor <span>Manifest Cleared!</span></h2>
+      <p class="modal-desc" id="summary-desc">All cargo vessels unpacked and counterbalanced safely.</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="sum-score">0</div>
+          <div class="stat-lbl">Score</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="sum-solved">0</div>
+          <div class="stat-lbl">Solved</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="sum-streak">0</div>
+          <div class="stat-lbl">Best Streak</div>
+        </div>
+      </div>
+      <button id="btn-play-again" class="cta-btn" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
