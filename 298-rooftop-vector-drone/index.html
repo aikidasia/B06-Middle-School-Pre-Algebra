@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Rooftop Vector Drone</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+
+    :root {
+      --bg-deep: #050c18;
+      --panel-bg: rgba(7, 17, 32, 0.9);
+      --panel-border: rgba(56, 232, 255, 0.32);
+      --cyan: #38e8ff;
+      --amber: #ffb84d;
+      --emerald: #22f59a;
+      --danger: #ff6370;
+      --text-main: #eaf6ff;
+      --text-muted: #8cb2d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Full-viewport overlays */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: radial-gradient(circle at 50% 42%, rgba(8, 28, 52, 0.78), rgba(4, 10, 20, 0.92));
+      z-index: 30;
+    }
+
+    .title-card {
+      width: min(520px, 94vw);
+      background: rgba(7, 18, 34, 0.94);
+      border: 1.5px solid rgba(56, 232, 255, 0.45);
+      border-radius: 16px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7), 0 0 36px rgba(56, 232, 255, 0.14);
+    }
+
+    .title-eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .title-card h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.08;
+      letter-spacing: 0.8px;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(56, 232, 255, 0.35);
+    }
+
+    .title-sub {
+      margin: 0 auto 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      max-width: 420px;
+    }
+
+    .title-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .step-chip {
+      background: rgba(15, 34, 60, 0.72);
+      border: 1px solid rgba(56, 232, 255, 0.22);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .step-chip strong {
+      display: block;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+
+    .step-chip span {
+      font-size: 12.5px;
+      color: #cfe4f7;
+      line-height: 1.25;
+      display: block;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 26px;
+      min-height: 46px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #031521;
+      background: linear-gradient(135deg, var(--emerald), var(--cyan));
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(34, 245, 154, 0.32);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid rgba(56, 232, 255, 0.4);
+      border-radius: 9px;
+      padding: 8px 14px;
+      min-height: 40px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cyan);
+      background: rgba(10, 28, 50, 0.85);
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(20, 48, 82, 0.95);
+    }
+
+    /* Gameplay HUD Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* Top Status Bar */
+    .top-bar {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 14px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      pointer-events: auto;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mission-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--cyan);
+      background: rgba(56, 232, 255, 0.14);
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .mission-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .stat-item strong {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      color: #ffffff;
+    }
+
+    .stat-item strong.accent-green { color: var(--emerald); }
+    .stat-item strong.accent-amber { color: var(--amber); }
+
+    .btn-mute {
+      appearance: none;
+      border: 1px solid rgba(140, 178, 212, 0.35);
+      border-radius: 7px;
+      background: rgba(12, 30, 52, 0.8);
+      color: #cfe4f7;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 5px 9px;
+      cursor: pointer;
+    }
+
+    /* Flight Computer Right Panel */
+    .flight-panel {
+      position: fixed;
+      top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      width: clamp(296px, 32vw, 380px);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      pointer-events: auto;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+    }
+
+    .panel-section {
+      background: rgba(12, 28, 50, 0.72);
+      border: 1px solid rgba(56, 232, 255, 0.2);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .section-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 11.5px;
+      letter-spacing: 1px;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .status-pill {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 99px;
+    }
+
+    .status-pill.pending {
+      background: rgba(255, 184, 77, 0.16);
+      color: var(--amber);
+      border: 1px solid rgba(255, 184, 77, 0.4);
+    }
+
+    .status-pill.ok {
+      background: rgba(34, 245, 154, 0.16);
+      color: var(--emerald);
+      border: 1px solid rgba(34, 245, 154, 0.45);
+    }
+
+    .coord-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+
+    .coord-a { color: var(--cyan); }
+    .coord-b { color: var(--amber); }
+    .coord-arrow { color: var(--text-muted); }
+
+    .brief-copy {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .leg-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 8px 0;
+    }
+
+    .num-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .num-field label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .c-cyan { color: var(--cyan); }
+    .c-amber { color: var(--amber); }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stepper button {
+      width: 34px;
+      height: 36px;
+      border-radius: 7px;
+      border: 1px solid rgba(56, 232, 255, 0.32);
+      background: rgba(15, 38, 66, 0.9);
+      color: #ffffff;
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .stepper button:active {
+      background: rgba(56, 232, 255, 0.25);
+    }
+
+    .stepper input {
+      width: 100%;
+      min-width: 0;
+      height: 36px;
+      border-radius: 7px;
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      background: #061325;
+      color: #ffffff;
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      text-align: center;
+      user-select: text;
+    }
+
+    .formula-box {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      text-align: center;
+      padding: 8px;
+      border-radius: 8px;
+      background: rgba(5, 14, 28, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.22);
+      margin-bottom: 8px;
+    }
+
+    .hint-box {
+      font-family: 'Space Mono', monospace;
+      font-size: 12.5px;
+      color: #ffe3a8;
+      background: rgba(255, 184, 77, 0.12);
+      border: 1px solid rgba(255, 184, 77, 0.35);
+      border-radius: 7px;
+      padding: 6px 8px;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .charge-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .charge-row input {
+      flex: 1;
+      min-width: 0;
+      height: 42px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(34, 245, 154, 0.45);
+      background: #041222;
+      color: #ffffff;
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      text-align: center;
+      user-select: text;
+    }
+
+    .quick-adjust {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .quick-adjust button {
+      height: 36px;
+      border-radius: 7px;
+      border: 1px solid rgba(56, 232, 255, 0.28);
+      background: rgba(12, 32, 56, 0.88);
+      color: #d9f3ff;
+      font-family: 'Space Mono', monospace;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .feedback-box {
+      font-size: 13.5px;
+      line-height: 1.35;
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-weight: 700;
+    }
+
+    .feedback-box.success {
+      background: rgba(34, 245, 154, 0.15);
+      border: 1px solid rgba(34, 245, 154, 0.5);
+      color: #80ffc8;
+    }
+
+    .feedback-box.warn {
+      background: rgba(255, 184, 77, 0.15);
+      border: 1px solid rgba(255, 184, 77, 0.5);
+      color: #ffd382;
+    }
+
+    .upgrades-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 2px;
+    }
+
+    .upg-chip {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(14, 30, 50, 0.7);
+      border: 1px solid rgba(140, 178, 212, 0.25);
+      color: #6b8fae;
+    }
+
+    .upg-chip.active {
+      background: rgba(34, 245, 154, 0.14);
+      border-color: rgba(34, 245, 154, 0.45);
+      color: var(--emerald);
+    }
+
+    .victory-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 16px 0 20px;
+    }
+
+    .v-stat {
+      background: rgba(14, 34, 58, 0.75);
+      border: 1px solid rgba(56, 232, 255, 0.28);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .v-stat span {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .v-stat strong {
+      font-family: 'Space Mono', monospace;
+      font-size: 24px;
+      color: var(--emerald);
+    }
+
+    /* Compact landscape phones (e.g. 844x390) */
+    @media (max-height: 460px) and (min-width: 680px) {
+      .top-bar { height: 34px; padding: 0 10px; }
+      .flight-panel {
+        top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+        bottom: max(6px, env(safe-area-inset-bottom));
+        width: 326px;
+        padding: 6px 8px;
+        gap: 5px;
+      }
+      .panel-section { padding: 5px 8px; }
+      .section-head { margin-bottom: 3px; }
+      .brief-copy { display: none; }
+      .coord-row { font-size: 13px; margin-bottom: 0; }
+      .leg-inputs { gap: 6px; margin: 4px 0 0; }
+      .num-field label { font-size: 10.5px; }
+      .stepper button, .stepper input { height: 28px; font-size: 13px; }
+      .stepper button { width: 28px; }
+      .formula-box { font-size: 13px; padding: 4px; margin-bottom: 5px; }
+      .hint-box { font-size: 11px; padding: 3px 6px; margin-bottom: 5px; }
+      .charge-row { margin-bottom: 5px; }
+      .charge-row input { height: 32px; font-size: 15px; }
+      .quick-adjust { gap: 4px; margin-bottom: 6px; }
+      .quick-adjust button { height: 26px; font-size: 11.5px; }
+      .upgrades-row { display: none; }
+      .title-card { padding: 14px 18px; }
+      .title-steps { margin-bottom: 10px; }
+      .btn-primary { min-height: 36px; padding: 6px 14px; font-size: 14px; }
+    }
+
+    /* Portrait / narrow viewports */
+    @media (max-width: 679px) {
+      .mission-name { display: none; }
+      .flight-panel {
+        top: auto;
+        left: max(10px, env(safe-area-inset-left));
+        right: max(10px, env(safe-area-inset-right));
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: auto;
+        max-height: 48dvh;
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .title-steps {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="title-card">
+      <div class="title-eyebrow">Night-City Medical Dispatch • Grade 8 Math</div>
+      <h1>ROOFTOP VECTOR DRONE</h1>
+      <p class="title-sub">
+        Chart direct diagonal flight ranges between rooftop helipads using right-triangle legs and the Pythagorean distance formula.
+      </p>
+      <div class="title-steps">
+        <div class="step-chip">
+          <strong>1. DROP LEGS</strong>
+          <span>Plot horizontal <em>dx</em> and vertical <em>dy</em> legs on the grid.</span>
+        </div>
+        <div class="step-chip">
+          <strong>2. COMPUTE d</strong>
+          <span>Apply <em>d = √(dx² + dy²)</em> to set battery charge.</span>
+        </div>
+        <div class="step-chip">
+          <strong>3. LAUNCH</strong>
+          <span>Exact first-try vectors earn battery &amp; rotor upgrades!</span>
+        </div>
+      </div>
+      <button id="btn-start" class="btn-primary" type="button">START DISPATCH</button>
+    </div>
+  </div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud-root" class="hidden">
+    <header class="top-bar">
+      <div class="top-left">
+        <span id="hud-mission-code" class="mission-tag">MED-01 • CADET</span>
+        <span id="hud-mission-title" class="mission-name">St. Jude Rooftop Run</span>
+      </div>
+      <div class="top-stats">
+        <div class="stat-item">SCORE <strong id="hud-score" class="accent-green">0</strong></div>
+        <div class="stat-item">STREAK <strong id="hud-streak" class="accent-amber">0x</strong></div>
+        <div class="stat-item">MAX BAT <strong id="hud-battery-cap">14 km</strong></div>
+        <button id="btn-mute" class="btn-mute" type="button" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <aside class="flight-panel" aria-label="Flight Vector Computer">
+      <div class="panel-section">
+        <div class="section-head">
+          <span class="section-title">Mission Vector</span>
+          <span id="legs-status" class="status-pill pending">DROP LEGS</span>
+        </div>
+        <div class="coord-row">
+          <span class="coord-a">A <span id="coord-a">(1, 1)</span></span>
+          <span class="coord-arrow">→</span>
+          <span class="coord-b">B <span id="coord-b">(4, 5)</span></span>
+        </div>
+        <div id="mission-brief" class="brief-copy">Deliver plasma units across Quadrant I.</div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head">
+          <span class="section-title">1. Right-Triangle Legs</span>
+          <button id="btn-snap-legs" class="btn-secondary" type="button" style="min-height:30px;padding:4px 10px;font-size:12px;">PLOT LEGS</button>
+        </div>
+        <div id="grid-prompt" class="brief-copy" style="margin-bottom:6px;">Click a pulsing corner on the grid or enter |dx| &amp; |dy|</div>
+        <div class="leg-inputs">
+          <div class="num-field">
+            <label for="input-dx"><span class="c-cyan">|dx|</span> = |x₂ − x₁|</label>
+            <div class="stepper">
+              <button type="button" data-step-target="input-dx" data-step-delta="-1">−</button>
+              <input id="input-dx" type="number" min="0" max="20" step="1" placeholder="?" inputmode="numeric">
+              <button type="button" data-step-target="input-dx" data-step-delta="1">+</button>
+            </div>
+          </div>
+          <div class="num-field">
+            <label for="input-dy"><span class="c-amber">|dy|</span> = |y₂ − y₁|</label>
+            <div class="stepper">
+              <button type="button" data-step-target="input-dy" data-step-delta="-1">−</button>
+              <input id="input-dy" type="number" min="0" max="20" step="1" placeholder="?" inputmode="numeric">
+              <button type="button" data-step-target="input-dy" data-step-delta="1">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head">
+          <span class="section-title">2. Battery Charge (km)</span>
+          <button id="btn-hint" class="btn-secondary" type="button" style="min-height:28px;padding:3px 9px;font-size:11.5px;">HINT</button>
+        </div>
+        <div id="formula-line" class="formula-box">d = √(<span class="c-cyan">dx</span>² + <span class="c-amber">dy</span>²)</div>
+        <div id="hint-output" class="hint-box hidden"></div>
+        <div class="charge-row">
+          <input id="input-charge" type="number" min="0.5" max="30" step="0.1" placeholder="Enter d (e.g. 5.0)" inputmode="decimal">
+        </div>
+        <div class="quick-adjust">
+          <button type="button" data-step-target="input-charge" data-step-delta="-1">−1</button>
+          <button type="button" data-step-target="input-charge" data-step-delta="-0.1">−0.1</button>
+          <button type="button" data-step-target="input-charge" data-step-delta="0.1">+0.1</button>
+          <button type="button" data-step-target="input-charge" data-step-delta="1">+1</button>
+        </div>
+        <div class="action-stack">
+          <button id="btn-launch" class="btn-primary" type="button">LAUNCH DRONE</button>
+          <button id="btn-next" class="btn-primary hidden" type="button">NEXT MISSION →</button>
+        </div>
+      </div>
+
+      <div id="feedback-box" class="feedback-box hidden"></div>
+
+      <div id="upgrade-badges" class="upgrades-row">
+        <span class="upg-chip">CELL Mk1</span>
+        <span class="upg-chip">ROTOR Mk1</span>
+        <span class="upg-chip">RADAR Mk1</span>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Campaign Complete / Victory Overlay -->
+  <div id="victory-overlay" class="overlay-backdrop hidden">
+    <div class="title-card">
+      <div class="title-eyebrow">All 12 Rooftop Sectors Cleared</div>
+      <h1>SHIFT COMPLETE</h1>
+      <p class="title-sub">
+        Outstanding flight vector planning! Every emergency medical drone docked safely across the night-city grid.
+      </p>
+      <div class="victory-stats">
+        <div class="v-stat">
+          <span>TOTAL SCORE</span>
+          <strong id="victory-score">0</strong>
+        </div>
+        <div class="v-stat">
+          <span>EXACT FIRST-TRY VECTORS</span>
+          <strong id="victory-exact">0 / 12</strong>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+        <button id="btn-endless" class="btn-primary" type="button">ENDLESS DISPATCH</button>
+        <button id="btn-replay" class="btn-secondary" type="button">REPLAY CAMPAIGN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

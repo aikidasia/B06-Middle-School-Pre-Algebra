@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Kinetic Storyboard — Motion-Curve Director</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-slate: #1c232d;
+      --bg-panel: #252e3a;
+      --paper: #f6f0e4;
+      --paper-dark: #e8decb;
+      --ink: #1e2631;
+      --ink-muted: #5a6575;
+      --coral: #e55944;
+      --coral-hover: #f26c57;
+      --teal: #249689;
+      --teal-soft: #d7f0ec;
+      --amber: #e29d22;
+      --amber-soft: #fcf0d6;
+      --indigo: #5262b8;
+      --sprocket: #141920;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-slate);
+      color: var(--paper);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    }
+
+    /* --- TOP HEADER BAR (SLIM CLAPPERBOARD STRIP) --- */
+    #top-bar {
+      height: 44px;
+      min-height: 44px;
+      background: var(--bg-slate);
+      border-bottom: 2px solid #11161d;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px 0 56px; /* Left safe margin for host Play menu on phones/embed */
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .clapper-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--paper);
+      color: var(--ink);
+      padding: 3px 10px;
+      border-radius: 5px;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      border-top: 5px solid transparent;
+      border-image: repeating-linear-gradient(
+        -55deg,
+        var(--ink) 0 7px,
+        var(--coral) 7px 14px
+      ) 5;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    #mission-select {
+      background: var(--bg-panel);
+      color: var(--paper);
+      border: 1.5px solid #414f63;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      max-width: 240px;
+      outline: none;
+    }
+    #mission-select:focus {
+      border-color: var(--amber);
+    }
+
+    #objective-pill {
+      flex: 1;
+      min-width: 0;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: #dce4ee;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 4px 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      background: #141920;
+      border: 1px solid #354152;
+      border-radius: 6px;
+      padding: 3px 9px;
+      color: var(--paper);
+    }
+    .telemetry-strip .val {
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .telemetry-strip .val-v {
+      color: #5eead4;
+    }
+
+    .icon-btn {
+      min-width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      border: 1.5px solid #414f63;
+      background: var(--bg-panel);
+      color: var(--paper);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 9px;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .icon-btn:hover { background: #334052; }
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* --- TOP HALF: LIVE MOTION STAGE (PHASER 4) --- */
+    #stage-wrapper {
+      position: relative;
+      flex: 0 0 46%;
+      min-height: 150px;
+      width: 100%;
+      background: #222933;
+      overflow: hidden;
+      border-bottom: 3px solid #141920;
+    }
+
+    #stage-container {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    #stage-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Film-strip sprocket divider between stage and timeline */
+    .film-divider {
+      height: 10px;
+      min-height: 10px;
+      background: var(--sprocket);
+      background-image: repeating-linear-gradient(
+        90deg,
+        transparent 0 10px,
+        #3a4658 10px 22px,
+        transparent 22px 34px
+      );
+      background-size: 34px 6px;
+      background-position: 0 2px;
+      background-repeat: repeat-x;
+      border-bottom: 1px solid #2e3847;
+    }
+
+    /* --- BOTTOM HALF: INTERACTIVE GRAPH TIMELINE STUDIO --- */
+    #timeline-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      background: var(--bg-panel);
+      padding: 8px 10px;
+      gap: 10px;
+    }
+
+    /* Left: Graph Area */
+    #graph-column {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #graph-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mode-toggle {
+      display: inline-flex;
+      background: #171d26;
+      border-radius: 7px;
+      padding: 3px;
+      border: 1px solid #394659;
+      gap: 3px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: #9aa7b8;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      padding: 5px 11px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .mode-btn.active {
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .transport-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .action-btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 6px;
+      border: 1.5px solid transparent;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.08s, filter 0.12s;
+    }
+    .action-btn:active { transform: scale(0.96); }
+
+    .btn-play {
+      background: var(--coral);
+      color: #fff;
+      border-color: #ff8e7b;
+      box-shadow: 0 2px 0 #a83726;
+    }
+    .btn-play:hover { background: var(--coral-hover); }
+    .btn-play.playing {
+      background: var(--amber);
+      color: var(--ink);
+      border-color: #ffd07a;
+      box-shadow: 0 2px 0 #9f6a0b;
+    }
+
+    .btn-secondary {
+      background: #303b4b;
+      color: var(--paper);
+      border-color: #4a596e;
+    }
+    .btn-secondary:hover { background: #3c4a5e; }
+
+    #graph-hint {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #b7c3d4;
+    }
+
+    #graph-canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: var(--paper);
+      border-radius: 8px;
+      border: 2px solid #141920;
+      box-shadow: inset 0 2px 8px rgba(30, 38, 49, 0.12);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #graph-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Right: Segment Palette */
+    #palette-column {
+      width: 268px;
+      min-width: 230px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .palette-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      color: #c7d1de;
+      text-transform: uppercase;
+      padding: 0 2px;
+    }
+    .palette-slot-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--amber);
+      background: #171d26;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid #394659;
+    }
+
+    #segment-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .seg-card {
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid #1b222c;
+      border-radius: 7px;
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.08s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+      box-shadow: 0 2px 0 #141920;
+      min-height: 48px;
+    }
+    .seg-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--amber);
+    }
+    .seg-card:active {
+      transform: translateY(1px);
+      box-shadow: none;
+    }
+    .seg-card.linear { border-left: 5px solid var(--teal); }
+    .seg-card.nonlinear { border-left: 5px solid var(--amber); }
+    .seg-card.stop { border-left: 5px solid #6b7688; }
+    .seg-card.reverse { border-left: 5px solid var(--coral); }
+
+    .seg-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .seg-name {
+      font-size: 12px;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+    .seg-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: var(--paper-dark);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+    .seg-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 3px;
+    }
+    .seg-slope {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+    .seg-svg {
+      width: 34px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* --- RESULT BANNER (NON-BLOCKING OVER STAGE BOTTOM) --- */
+    #result-banner {
+      position: absolute;
+      left: 50%;
+      top: 12px;
+      transform: translateX(-50%);
+      z-index: 30;
+      background: rgba(24, 30, 39, 0.95);
+      border: 2px solid var(--amber);
+      border-radius: 10px;
+      padding: 10px 16px;
+      max-width: min(560px, 92vw);
+      display: none;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    #result-banner.visible { display: flex; }
+    #result-banner.pass { border-color: #2dd4bf; }
+    #result-banner.fail { border-color: var(--coral); }
+
+    .result-copy {
+      flex: 1;
+      min-width: 0;
+    }
+    #result-title {
+      font-size: 16px;
+      letter-spacing: 0.04em;
+      color: var(--paper);
+      margin-bottom: 2px;
+    }
+    #result-desc {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #d3dce8;
+      line-height: 1.35;
+    }
+    .result-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* --- TITLE OVERLAY (OVER LIVE ANIMATED STAGE) --- */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: linear-gradient(180deg, rgba(20, 25, 32, 0.45) 0%, rgba(20, 25, 32, 0.82) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.25s ease;
+    }
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    .clapper-card {
+      background: var(--paper);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 14px;
+      max-width: 480px;
+      width: 100%;
+      overflow: hidden;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    }
+    .clapper-stripes {
+      height: 22px;
+      background: repeating-linear-gradient(
+        -55deg,
+        var(--ink) 0 18px,
+        var(--coral) 18px 36px,
+        var(--paper) 36px 40px
+      );
+      border-bottom: 3px solid var(--ink);
+    }
+    .clapper-body {
+      padding: 20px 24px 22px;
+      text-align: center;
+    }
+    .clapper-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 6px;
+    }
+    .clapper-title {
+      font-size: clamp(28px, 5vw, 40px);
+      line-height: 1.05;
+      margin: 0 0 8px;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+    }
+    .clapper-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      margin: 0 0 18px;
+    }
+    .clapper-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .clapper-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: var(--paper-dark);
+      color: var(--ink);
+      border: 1px solid #cfc2ab;
+    }
+    #start-cta {
+      width: 100%;
+      min-height: 48px;
+      background: var(--coral);
+      color: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 9px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 20px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--ink);
+      transition: transform 0.08s, background 0.12s;
+    }
+    #start-cta:hover { background: var(--coral-hover); }
+    #start-cta:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+
+    /* --- COMPACT / MOBILE LANDSCAPE & NARROW VIEWPORTS --- */
+    @media (max-height: 460px) {
+      #top-bar { height: 34px; min-height: 34px; padding: 0 8px 0 52px; }
+      .clapper-badge { display: none; }
+      #objective-pill { font-size: 11px; padding: 2px 7px; }
+      #stage-wrapper { flex: 0 0 38%; min-height: 105px; }
+      .film-divider { height: 5px; min-height: 5px; }
+      #timeline-panel { padding: 4px 8px; gap: 6px; }
+      #palette-column { width: 296px; min-width: 260px; gap: 4px; }
+      .palette-header { font-size: 10px; }
+      #segment-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+      .seg-card { padding: 3px 5px; min-height: 44px; }
+      .seg-name { font-size: 10px; }
+      .seg-slope { font-size: 9px; }
+      .seg-svg { width: 24px; height: 14px; }
+      .seg-tag { display: none; }
+      #graph-hint { display: none; }
+      .action-btn { height: 30px; padding: 0 9px; font-size: 11px; }
+      .mode-btn { padding: 3px 8px; font-size: 11px; }
+      .clapper-stripes { height: 14px; }
+      .clapper-body { padding: 12px 16px 14px; }
+      .clapper-title { font-size: 24px; margin-bottom: 4px; }
+      .clapper-sub { font-size: 11px; margin-bottom: 10px; }
+      .clapper-pills { margin-bottom: 10px; }
+      #start-cta { min-height: 44px; font-size: 16px; }
+    }
+
+    @media (max-width: 780px) {
+      .telemetry-strip { display: none; }
+      #palette-column { width: 210px; min-width: 190px; }
+    }
+
+    @media (max-width: 600px) and (orientation: portrait) {
+      #stage-wrapper { flex: 0 0 34%; }
+      #timeline-panel { flex-direction: column; }
+      #palette-column { width: 100%; min-width: 0; flex: 0 0 auto; }
+      #segment-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    body.on-title #top-bar,
+    body.on-title #timeline-panel {
+      visibility: hidden;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="on-title">
+  <div id="app">
+    <header id="top-bar">
+      <div class="brand-cluster">
+        <span class="clapper-badge">🎬 KINETIC STORYBOARD</span>
+        <select id="mission-select" aria-label="Select Mission"></select>
+      </div>
+      <div id="objective-pill" title="Director's Objective">Match the target motion curve</div>
+      <div class="top-actions">
+        <div class="telemetry-strip" aria-live="polite">
+          <span>t=<span id="hud-time" class="val">0.0s</span></span>
+          <span>d=<span id="hud-dist" class="val">0m</span></span>
+          <span>v=<span id="hud-speed" class="val val-v">0 m/s</span></span>
+        </div>
+        <button id="mute-btn" class="icon-btn" type="button" title="Toggle Audio">SFX ON</button>
+      </div>
+    </header>
+
+    <section id="stage-wrapper">
+      <div id="stage-container"></div>
+      <div id="result-banner" role="status">
+        <div class="result-copy">
+          <div id="result-title">THAT'S A WRAP!</div>
+          <div id="result-desc"></div>
+        </div>
+        <div class="result-btns">
+          <button id="result-retry" class="action-btn btn-secondary" type="button">Retake</button>
+          <button id="result-next" class="action-btn btn-play" type="button">Next Take →</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="film-divider" aria-hidden="true"></div>
+
+    <section id="timeline-panel">
+      <div id="graph-column">
+        <div id="graph-toolbar">
+          <div class="mode-toggle" role="tablist" aria-label="Graph Mode">
+            <button id="mode-distance" class="mode-btn active" type="button" role="tab" aria-selected="true">Distance–Time</button>
+            <button id="mode-speed" class="mode-btn" type="button" role="tab" aria-selected="false">Speed–Time</button>
+          </div>
+          <span id="graph-hint">Click slot or drag on graph to sketch • Scrub red bar</span>
+          <div class="transport-bar">
+            <button id="btn-play" class="action-btn btn-play" type="button">▶ ACTION</button>
+            <button id="btn-rewind" class="action-btn btn-secondary" type="button" title="Rewind (R)">↺</button>
+            <button id="btn-undo" class="action-btn btn-secondary" type="button" title="Remove Last">Undo</button>
+            <button id="btn-clear" class="action-btn btn-secondary" type="button" title="Clear All">Clear</button>
+          </div>
+        </div>
+        <div id="graph-canvas-wrap">
+          <canvas id="graph-canvas"></canvas>
+        </div>
+      </div>
+
+      <aside id="palette-column">
+        <div class="palette-header">
+          <span>Motion Segments</span>
+          <span id="slot-indicator" class="palette-slot-badge">Slot 1 / 5</span>
+        </div>
+        <div id="segment-grid"></div>
+      </aside>
+    </section>
+  </div>
+
+  <div id="title-overlay">
+    <div class="clapper-card">
+      <div class="clapper-stripes"></div>
+      <div class="clapper-body">
+        <div class="clapper-kicker">Animation Studio • Physics &amp; Motion Graphs</div>
+        <h1 class="clapper-title">KINETIC STORYBOARD</h1>
+        <p class="clapper-sub">
+          Direct the studio rover by assembling linear slopes and accelerating curves.
+          Watch how steep climbs, flat pauses, and curved ramps control live speed!
+        </p>
+        <div class="clapper-pills">
+          <span class="clapper-pill">Distance–Time</span>
+          <span class="clapper-pill">Speed–Time</span>
+          <span class="clapper-pill">Stunt Director</span>
+          <span class="clapper-pill">Free Studio</span>
+        </div>
+        <button id="start-cta" type="button">🎬 ACTION! — START</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

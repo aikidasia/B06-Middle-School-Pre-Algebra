@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Transversal City Streets</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #090e18;
+      --panel-bg: rgba(13, 21, 36, 0.92);
+      --panel-border: rgba(56, 189, 248, 0.34);
+      --cyan: #38bdf8;
+      --teal: #2dd4bf;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --crimson: #f43f5e;
+      --violet: #a78bfa;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+      user-select: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Full-viewport UI overlay layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .hud-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .hud-value.cyan { color: var(--cyan); }
+    .hud-value.emerald { color: var(--emerald); }
+    .hud-value.amber { color: var(--amber); }
+
+    .district-tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .district-tab {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text-muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      min-width: 34px;
+      min-height: 34px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .district-tab:hover:not(:disabled) {
+      border-color: var(--cyan);
+      color: var(--text-main);
+    }
+
+    .district-tab.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--cyan);
+      color: #e0f2fe;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+    }
+
+    .district-tab.cleared {
+      border-color: rgba(16, 185, 129, 0.65);
+      color: #6ee7b7;
+    }
+
+    .district-tab:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .hud-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 8px 13px;
+      min-height: 40px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .hud-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(22, 38, 64, 0.96);
+    }
+
+    .hud-btn.accent {
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+    }
+
+    /* Toast / Feedback Banner */
+    #toast-banner {
+      align-self: center;
+      margin-top: 8px;
+      max-width: min(620px, 92vw);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #toast-banner.success {
+      background: rgba(6, 78, 59, 0.92);
+      border: 1px solid var(--emerald);
+      color: #d1fae5;
+    }
+
+    #toast-banner.error {
+      background: rgba(136, 19, 55, 0.94);
+      border: 1px solid var(--crimson);
+      color: #ffe4e6;
+    }
+
+    #toast-banner.info {
+      background: rgba(15, 29, 52, 0.92);
+      border: 1px solid var(--cyan);
+      color: #e0f2fe;
+    }
+
+    /* Bottom Calibration Dock */
+    #bottom-area {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    #calibration-dock {
+      pointer-events: auto;
+      width: min(760px, 96vw);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #calibration-dock.jammed {
+      border-color: var(--crimson);
+      box-shadow: 0 0 28px rgba(244, 63, 94, 0.35);
+    }
+
+    .dock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dock-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dock-prompt {
+      font-size: 14px;
+      color: var(--text-main);
+      line-height: 1.35;
+    }
+
+    .dock-prompt code {
+      font-family: 'Space Mono', monospace;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .dock-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .dock-step-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      min-width: 72px;
+    }
+
+    .choice-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      flex: 1;
+    }
+
+    .rule-btn, .val-btn {
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 12px;
+      min-height: 40px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .val-btn {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      min-width: 72px;
+    }
+
+    .rule-btn:hover, .val-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(30, 58, 95, 0.9);
+    }
+
+    .rule-btn.selected, .val-btn.selected {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--cyan);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.32);
+    }
+
+    .manual-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #manual-val-input {
+      width: 78px;
+      min-height: 40px;
+      background: rgba(9, 14, 24, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      border-radius: 9px;
+      color: #fff;
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+
+    #manual-val-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      border: none;
+      color: #04131c;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 10px 18px;
+      min-height: 44px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: translateY(0);
+    }
+
+    .danger-btn {
+      background: linear-gradient(135deg, #f43f5e, #f59e0b);
+      border: none;
+      color: #1c040b;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 10px 18px;
+      min-height: 44px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(244, 63, 94, 0.4);
+    }
+
+    #idle-hint-bar {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 9px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Fullscreen Modal Overlays (Title, Field Guide, District Clear) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 45%, rgba(9, 14, 24, 0.58), rgba(6, 10, 18, 0.86));
+      backdrop-filter: blur(4px);
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(620px, 94vw);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: rgba(11, 18, 32, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(56, 189, 248, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .title-eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--teal);
+    }
+
+    .title-heading {
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .feature-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .feature-pill {
+      font-size: 12px;
+      font-weight: 700;
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 999px;
+      padding: 5px 11px;
+    }
+
+    /* Field Guide Grid */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    .guide-item {
+      background: rgba(19, 30, 50, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 11px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .guide-item h3 {
+      font-size: 14px;
+      color: var(--cyan);
+    }
+
+    .guide-item .formula {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: #fde68a;
+    }
+
+    .guide-item p {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #cbd5e1;
+    }
+
+    .guide-svg {
+      width: 100%;
+      height: 64px;
+      background: rgba(9, 14, 24, 0.72);
+      border-radius: 8px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(19, 30, 50, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-box .hud-value {
+      font-size: 20px;
+      margin-top: 4px;
+      display: block;
+    }
+
+    @media (max-width: 720px) {
+      #ui-layer {
+        padding: 8px;
+      }
+      .hud-pill {
+        padding: 5px 9px;
+        gap: 6px;
+      }
+      .hud-value {
+        font-size: 13px;
+      }
+      .hud-btn {
+        padding: 6px 10px;
+        font-size: 12px;
+        min-height: 36px;
+      }
+      #calibration-dock {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .dock-step-label {
+        min-width: 58px;
+      }
+      .rule-btn, .val-btn {
+        padding: 7px 10px;
+        font-size: 12px;
+        min-height: 38px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label" id="hud-district-code">DISTRICT 1</div>
+            <div class="hud-value cyan" id="hud-district-name">Midtown Parallel</div>
+          </div>
+          <div class="district-tabs" id="district-tabs"></div>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Signals</span>
+          <span class="hud-value emerald" id="hud-signals">0 / 3</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Upgrade Pts</span>
+          <span class="hud-value amber" id="hud-score">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Combo</span>
+          <span class="hud-value cyan" id="hud-combo">×1</span>
+        </div>
+        <button class="hud-btn accent" id="btn-guide" type="button">Field Guide</button>
+        <button class="hud-btn" id="btn-mute" type="button">Sound: ON</button>
+      </div>
+    </div>
+
+    <!-- Floating Feedback Toast -->
+    <div id="toast-banner" aria-live="polite"></div>
+
+    <!-- Bottom Interactive Dock -->
+    <div id="bottom-area" class="hidden">
+      <div id="idle-hint-bar">
+        <span class="dock-prompt" id="idle-hint-text">Tap a glowing <code>?</code> angle arc on the map to calibrate its traffic signal.</span>
+        <button class="primary-btn" id="btn-next-signal" type="button">Focus Signal</button>
+      </div>
+
+      <div id="calibration-dock" class="hidden">
+        <div class="dock-header">
+          <div class="dock-title" id="dock-signal-title">SIGNAL 1A — INTERSECTION CALIBRATION</div>
+          <button class="hud-btn" id="btn-close-dock" type="button" style="min-height: 32px; padding: 4px 10px;">Hide</button>
+        </div>
+        <div class="dock-prompt" id="dock-prompt-text"></div>
+
+        <div id="dock-calibrate-controls">
+          <div class="dock-row" style="margin-bottom: 8px;">
+            <span class="dock-step-label">1. Rule</span>
+            <div class="choice-grid" id="rule-choices"></div>
+          </div>
+          <div class="dock-row">
+            <span class="dock-step-label" id="val-step-label">2. Measure</span>
+            <div class="choice-grid" id="value-choices"></div>
+            <div class="manual-input-wrap">
+              <input id="manual-val-input" type="number" inputmode="numeric" placeholder="Type" aria-label="Enter numeric answer">
+              <button class="primary-btn" id="btn-submit-signal" type="button">Sync</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="dock-jam-controls" class="hidden">
+          <div class="dock-row" style="justify-content: space-between;">
+            <span class="dock-prompt" id="jam-reason-text" style="color: #fda4af;">Gridlock Jam! Clear the intersection to re-calibrate.</span>
+            <button class="danger-btn" id="btn-clear-jam" type="button">Clear Jam &amp; Retry</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="modal-card">
+      <div class="title-eyebrow">Municipal Traffic Engineering • Grade 8 Geometry</div>
+      <h1 class="title-heading">TRANSVERSAL CITY STREETS</h1>
+      <p class="title-sub">
+        Calibrate diagonal avenue crossings slicing through parallel boulevards. Tag congruent and supplementary angle laws, solve triangle interior and exterior sums, and launch Green-Wave Corridors before gridlock strikes.
+      </p>
+      <div class="feature-pills">
+        <span class="feature-pill">Parallel Lines &amp; Transversals</span>
+        <span class="feature-pill">Algebraic Angles</span>
+        <span class="feature-pill">Triangle Exterior Theorem</span>
+        <span class="feature-pill">4 City Districts</span>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px;">
+        <button class="primary-btn" id="btn-start-game" type="button" style="flex: 1; min-width: 180px; font-size: 16px;">Enter City Grid</button>
+        <button class="hud-btn accent" id="btn-title-guide" type="button" style="min-height: 44px;">Engineer's Field Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Engineer's Field Guide Modal -->
+  <div id="guide-overlay" class="overlay-screen hidden">
+    <div class="modal-card" style="width: min(720px, 95vw);">
+      <div class="dock-header">
+        <div>
+          <div class="title-eyebrow">Quick Reference</div>
+          <h2 style="font-size: 22px; color: #fff;">Engineer's Field Guide</h2>
+        </div>
+        <button class="hud-btn" id="btn-close-guide" type="button">Close</button>
+      </div>
+
+      <div class="guide-grid">
+        <div class="guide-item">
+          <svg class="guide-svg" viewBox="0 0 200 64">
+            <line x1="16" y1="20" x2="184" y2="20" stroke="#38bdf8" stroke-width="2.5" />
+            <line x1="16" y1="48" x2="184" y2="48" stroke="#38bdf8" stroke-width="2.5" />
+            <line x1="68" y1="4" x2="132" y2="60" stroke="#f59e0b" stroke-width="2.5" />
+            <path d="M 86 20 A 14 14 0 0 1 97 29" fill="none" stroke="#10b981" stroke-width="3" />
+            <path d="M 118 48 A 14 14 0 0 1 129 57" fill="none" stroke="#10b981" stroke-width="3" />
+            <text x="148" y="16" fill="#38bdf8" font-size="10" font-family="Space Mono">l₁ ∥ l₂</text>
+          </svg>
+          <h3>Corresponding Angles</h3>
+          <div class="formula">∠1 = ∠2 (Congruent)</div>
+          <p>Same matching corner at each parallel intersection along the transversal.</p>
+        </div>
+
+        <div class="guide-item">
+          <svg class="guide-svg" viewBox="0 0 200 64">
+            <line x1="16" y1="20" x2="184" y2="20" stroke="#38bdf8" stroke-width="2.5" />
+            <line x1="16" y1="48" x2="184" y2="48" stroke="#38bdf8" stroke-width="2.5" />
+            <line x1="68" y1="4" x2="132" y2="60" stroke="#f59e0b" stroke-width="2.5" />
+            <path d="M 98 20 A 13 13 0 0 1 92 29" fill="none" stroke="#a78bfa" stroke-width="3" />
+            <path d="M 103 48 A 13 13 0 0 1 109 39" fill="none" stroke="#a78bfa" stroke-width="3" />
+          </svg>
+          <h3>Alternate Interior Angles</h3>
+          <div class="formula">∠1 = ∠2 (Congruent)</div>
+          <p>Between the parallel avenues, on opposite sides of the transversal ("Z" shape).</p>
+        </div>
+
+        <div class="guide-item">
+          <svg class="guide-svg" viewBox="0 0 200 64">
+            <line x1="16" y1="20" x2="184" y2="20" stroke="#38bdf8" stroke-width="2.5" />
+            <line x1="16" y1="48" x2="184" y2="48" stroke="#38bdf8" stroke-width="2.5" />
+            <line x1="68" y1="4" x2="132" y2="60" stroke="#f59e0b" stroke-width="2.5" />
+            <path d="M 98 20 A 13 13 0 0 1 92 29" fill="none" stroke="#f59e0b" stroke-width="3" />
+            <path d="M 110 39 A 14 14 0 0 1 131 48" fill="none" stroke="#f43f5e" stroke-width="3" />
+          </svg>
+          <h3>Co-Interior (Same-Side)</h3>
+          <div class="formula">∠1 + ∠2 = 180° (Supplementary)</div>
+          <p>Between the parallel avenues on the same side of the transversal ("C" shape).</p>
+        </div>
+
+        <div class="guide-item">
+          <svg class="guide-svg" viewBox="0 0 200 64">
+            <polygon points="46,52 140,52 102,12" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="2.5" />
+            <text x="58" y="48" fill="#fde68a" font-size="11" font-family="Space Mono">A</text>
+            <text x="122" y="48" fill="#fde68a" font-size="11" font-family="Space Mono">B</text>
+            <text x="98" y="27" fill="#fde68a" font-size="11" font-family="Space Mono">C</text>
+          </svg>
+          <h3>Triangle Interior Sum</h3>
+          <div class="formula">∠A + ∠B + ∠C = 180°</div>
+          <p>The three interior angles of any triangle always add up to 180°.</p>
+        </div>
+
+        <div class="guide-item" style="grid-column: 1 / -1;">
+          <svg class="guide-svg" viewBox="0 0 280 64">
+            <line x1="40" y1="50" x2="250" y2="50" stroke="#38bdf8" stroke-width="2.5" />
+            <line x1="66" y1="50" x2="142" y2="12" stroke="#f59e0b" stroke-width="2.5" />
+            <line x1="142" y1="12" x2="188" y2="50" stroke="#f59e0b" stroke-width="2.5" />
+            <path d="M 176 39 A 16 16 0 0 1 204 50" fill="none" stroke="#10b981" stroke-width="3" />
+            <text x="82" y="46" fill="#fde68a" font-size="11" font-family="Space Mono">A</text>
+            <text x="137" y="28" fill="#fde68a" font-size="11" font-family="Space Mono">C</text>
+            <text x="208" y="44" fill="#10b981" font-size="11" font-family="Space Mono">Ext = A + C</text>
+          </svg>
+          <h3>Triangle Exterior Angle Theorem</h3>
+          <div class="formula">∠Exterior = ∠Remote₁ + ∠Remote₂</div>
+          <p>An exterior angle formed by extending one side of a triangle equals the sum of the two non-adjacent (remote) interior angles.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- District Complete / Victory Overlay -->
+  <div id="district-complete-overlay" class="overlay-screen hidden">
+    <div class="modal-card">
+      <div class="title-eyebrow" id="complete-eyebrow">GREEN-WAVE CORRIDOR OPEN</div>
+      <h2 class="title-heading" id="complete-title" style="font-size: 32px;">District Synchronized!</h2>
+      <p class="title-sub" id="complete-desc">All traffic signals are locked in harmony and streetcars are flowing at peak speed.</p>
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="hud-label">Upgrade Pts</div>
+          <span class="hud-value amber" id="complete-score">0</span>
+        </div>
+        <div class="stat-box">
+          <div class="hud-label">Max Combo</div>
+          <span class="hud-value cyan" id="complete-combo">×1</span>
+        </div>
+        <div class="stat-box">
+          <div class="hud-label">Accuracy</div>
+          <span class="hud-value emerald" id="complete-accuracy">100%</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button class="primary-btn" id="btn-next-district" type="button" style="flex: 1;">Next District</button>
+        <button class="hud-btn" id="btn-replay-district" type="button">Replay District</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

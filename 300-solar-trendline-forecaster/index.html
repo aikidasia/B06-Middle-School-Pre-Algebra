@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Solar Trendline Forecaster</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="dashboard-canvas" aria-label="Solar Trendline Forecaster Analytics Grid"></canvas>
+
+    <!-- Persistent Top HUD -->
+    <header id="top-hud" class="hud-bar hidden">
+      <div class="hud-left">
+        <button id="btn-hub" class="btn-icon hidden" type="button" aria-label="Return to Microgrid Hub">
+          ← HUB
+        </button>
+        <div class="brand-chip">
+          <span class="pulse-dot"></span>
+          <span id="hud-sector-label">MICROGRID HUB</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="power-meter" aria-label="Microgrid Power Progress">
+          <span class="power-label">GRID POWER</span>
+          <div class="power-track">
+            <div id="power-fill" class="power-fill" style="width: 0%"></div>
+          </div>
+          <span id="power-count" class="mono-val">0/5</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="score-chip">
+          <span class="score-label">SCORE</span>
+          <span id="hud-score" class="mono-val">0</span>
+        </div>
+        <button id="btn-mute" class="btn-icon" type="button" aria-label="Toggle Audio">
+          SFX ON
+        </button>
+      </div>
+    </header>
+
+    <!-- Title Screen Overlay (over live animated deep-teal microgrid) -->
+    <section id="title-overlay" class="overlay-center">
+      <div class="title-card">
+        <div class="title-badge">CLEAN-ENERGY ANALYTICS STUDIO</div>
+        <h1 class="game-title">SOLAR TRENDLINE<br><span>FORECASTER</span></h1>
+        <p class="title-subtitle">
+          Classify scatter associations, flag sensor outliers, pivot live trendlines to balance residuals, and compute two-way relative frequencies to power up the microgrid.
+        </p>
+        <div class="title-actions">
+          <button id="btn-start" class="btn-primary btn-lg" type="button">START FORECASTING</button>
+        </div>
+        <div class="title-chips">
+          <span>SCATTER PLOTS</span>
+          <span>LINE OF BEST FIT</span>
+          <span>TWO-WAY TABLES</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hub Bottom Dock (Sector Launcher) -->
+    <section id="hub-dock" class="hub-dock hidden">
+      <div class="hub-dock-header">
+        <div class="hub-dock-title">
+          <span class="dock-eyebrow">CLEAN-ENERGY MICROGRID NETWORK</span>
+          <span id="hub-status-text" class="dock-sub">Select a glowing sector node or launch the next dataset module.</span>
+        </div>
+        <button id="btn-next-module" class="btn-primary" type="button">LAUNCH SECTOR 01</button>
+      </div>
+      <div id="hub-module-strip" class="hub-module-strip"></div>
+    </section>
+
+    <!-- Scatter Studio Side Panel -->
+    <aside id="scatter-panel" class="side-panel hidden" aria-live="polite">
+      <div class="panel-header">
+        <span id="scatter-sector-tag" class="sector-tag">SECTOR 01 · SOLAR</span>
+        <h2 id="scatter-title" class="panel-title">Suncrest Solar Array</h2>
+        <div id="scatter-steps" class="step-pills"></div>
+      </div>
+
+      <div id="scatter-body" class="panel-body"></div>
+      <div id="scatter-feedback" class="feedback-bar hidden"></div>
+    </aside>
+
+    <!-- Two-Way Frequency Table Studio Panel -->
+    <section id="table-studio" class="table-studio hidden" aria-live="polite">
+      <div class="table-card">
+        <div class="table-card-head">
+          <div>
+            <span id="table-sector-tag" class="sector-tag">SECTOR 03 · SURVEY</span>
+            <h2 id="table-title" class="panel-title">Bayview Solar Survey</h2>
+            <p id="table-brief" class="panel-brief"></p>
+          </div>
+          <div id="table-mode-badge" class="mode-badge">ROW RELATIVE FREQUENCIES</div>
+        </div>
+
+        <div class="tables-grid">
+          <div class="table-box">
+            <div class="table-box-title">1. SURVEY COUNTS</div>
+            <div id="raw-table-wrap"></div>
+          </div>
+          <div class="table-box">
+            <div class="table-box-title" id="freq-table-heading">2. ROW RELATIVE FREQUENCY (%)</div>
+            <div id="freq-table-wrap"></div>
+            <div class="table-actions">
+              <button id="btn-check-table" class="btn-primary" type="button">VERIFY FREQUENCIES</button>
+              <button id="btn-hint-table" class="btn-ghost" type="button">SHOW FORMULA HINT</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="table-insight-box" class="insight-box hidden"></div>
+        <div id="table-feedback" class="feedback-bar hidden"></div>
+      </div>
+    </section>
+
+    <!-- Module Complete Modal -->
+    <section id="complete-modal" class="overlay-center hidden">
+      <div class="complete-card">
+        <div class="title-badge success-badge">MICROGRID SECTOR ONLINE</div>
+        <h2 id="complete-title" class="complete-title">Suncrest Solar Array Powered!</h2>
+        <p id="complete-summary" class="complete-summary"></p>
+        <div class="complete-stats">
+          <div class="stat-box">
+            <span class="stat-label">MODULE SCORE</span>
+            <span id="complete-points" class="stat-value mono-val">+300</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">GRID ONLINE</span>
+            <span id="complete-grid" class="stat-value mono-val">1/5</span>
+          </div>
+        </div>
+        <div class="complete-actions">
+          <button id="btn-complete-next" class="btn-primary" type="button">NEXT SECTOR</button>
+          <button id="btn-complete-hub" class="btn-ghost" type="button">MICROGRID HUB</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

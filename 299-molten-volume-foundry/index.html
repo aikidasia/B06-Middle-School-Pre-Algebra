@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Molten Volume Foundry</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-plate: rgba(18, 16, 20, 0.80);
+      --bg-plate-strong: rgba(22, 18, 22, 0.92);
+      --border-brass: rgba(232, 174, 92, 0.48);
+      --border-glow: rgba(255, 190, 85, 0.88);
+      --text-cream: #f8eedc;
+      --text-muted: #c8bba6;
+      --amber: #ffae34;
+      --ember: #ff5e24;
+      --gold: #ffd97a;
+      --teal-glass: #7be3e8;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #141216;
+      color: var(--text-cream);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Projected 3D vessel dimension tags */
+    #world-labels {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 5;
+    }
+
+    .vessel-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(16, 14, 18, 0.82);
+      border: 1px solid rgba(232, 174, 92, 0.45);
+      border-radius: 8px;
+      padding: 4px 9px;
+      text-align: center;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: border-color 0.16s, transform 0.16s, box-shadow 0.16s;
+      backdrop-filter: blur(4px);
+      min-width: 78px;
+    }
+
+    .vessel-tag:hover,
+    .vessel-tag.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 14px rgba(255, 174, 52, 0.42);
+      background: rgba(34, 24, 16, 0.92);
+    }
+
+    .vessel-tag .tag-id {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--amber);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .vessel-tag .tag-dims {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--text-cream);
+      white-space: nowrap;
+    }
+
+    .vessel-tag .tag-fill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--gold);
+      margin-top: 1px;
+    }
+
+    /* HUD Overlay Layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(14px + var(--safe-top)) calc(16px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(16px + var(--safe-left));
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      width: 100%;
+    }
+
+    /* Order / Prompt Panel (Top-Left) */
+    .order-card {
+      pointer-events: auto;
+      background: var(--bg-plate);
+      border: 1px solid var(--border-brass);
+      border-radius: 12px;
+      padding: 10px 14px;
+      max-width: 440px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(6px);
+    }
+
+    .order-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: rgba(255, 174, 52, 0.18);
+      border: 1px solid rgba(255, 174, 52, 0.48);
+      color: var(--gold);
+    }
+
+    .badge.discovery {
+      background: rgba(123, 227, 232, 0.16);
+      border-color: rgba(123, 227, 232, 0.55);
+      color: var(--teal-glass);
+    }
+
+    .order-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-cream);
+      line-height: 1.2;
+      margin: 0;
+    }
+
+    .order-prompt {
+      font-size: 14px;
+      color: #e6dac6;
+      line-height: 1.38;
+      margin: 4px 0 0;
+    }
+
+    .order-source-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 7px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(255, 118, 36, 0.16);
+      border: 1px solid rgba(255, 152, 64, 0.48);
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: #ffe2a8;
+    }
+
+    /* Right Stats & Controls Cluster */
+    .hud-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .stats-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-plate);
+      border: 1px solid var(--border-brass);
+      border-radius: 12px;
+      padding: 8px 12px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .stat-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      color: var(--gold);
+    }
+
+    .heat-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 104px;
+    }
+
+    .heat-track {
+      width: 104px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .heat-fill {
+      height: 100%;
+      width: 45%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #b81d24, #ff6b1a, #ffd25a, #fff8e6);
+      transition: width 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .tool-buttons {
+      pointer-events: auto;
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--text-cream);
+      background: var(--bg-plate);
+      border: 1px solid var(--border-brass);
+      border-radius: 9px;
+      padding: 7px 11px;
+      min-height: 36px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      backdrop-filter: blur(6px);
+    }
+
+    .btn-chip:hover {
+      background: rgba(48, 36, 28, 0.92);
+      border-color: var(--gold);
+    }
+
+    .btn-chip.active {
+      background: rgba(255, 174, 52, 0.24);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Formula Reference Card */
+    .formula-card {
+      pointer-events: auto;
+      background: var(--bg-plate-strong);
+      border: 1px solid var(--border-brass);
+      border-radius: 12px;
+      padding: 10px 14px;
+      max-width: 280px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+    }
+
+    .formula-card.hidden {
+      display: none;
+    }
+
+    .formula-card h3 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      color: var(--gold);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .formula-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 13px;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .formula-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .formula-math {
+      font-family: 'SpaceMono', monospace;
+      color: #ffe3a3;
+      font-size: 13px;
+    }
+
+    .formula-note {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--teal-glass);
+      line-height: 1.35;
+    }
+
+    /* Feedback Banner */
+    .feedback-wrap {
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      margin: auto 0 10px;
+    }
+
+    .feedback-banner {
+      pointer-events: auto;
+      background: var(--bg-plate-strong);
+      border: 1.5px solid var(--border-brass);
+      border-radius: 14px;
+      padding: 11px 18px;
+      max-width: 560px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .feedback-banner.hidden {
+      display: none;
+    }
+
+    .feedback-banner.exact {
+      border-color: #ffd97a;
+      box-shadow: 0 0 26px rgba(255, 198, 72, 0.35);
+    }
+
+    .feedback-banner.overflow {
+      border-color: #ff5e3a;
+      box-shadow: 0 0 24px rgba(255, 82, 42, 0.35);
+    }
+
+    .feedback-banner.underfill {
+      border-color: #7be3e8;
+    }
+
+    .feedback-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .feedback-detail {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: #f0e3ce;
+      line-height: 1.38;
+      margin: 0;
+    }
+
+    .feedback-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    /* Bottom Dock: Vessel Selector + Pour CTA */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .vessel-dock {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .vessel-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      min-width: 116px;
+      min-height: 52px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      background: var(--bg-plate);
+      border: 1.5px solid rgba(232, 174, 92, 0.38);
+      color: var(--text-cream);
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+      backdrop-filter: blur(6px);
+      text-align: left;
+    }
+
+    .vessel-btn:hover {
+      border-color: var(--amber);
+      background: rgba(36, 28, 22, 0.9);
+    }
+
+    .vessel-btn.selected {
+      border-color: var(--gold);
+      background: rgba(58, 36, 18, 0.92);
+      box-shadow: 0 0 18px rgba(255, 174, 52, 0.35);
+      transform: translateY(-2px);
+    }
+
+    .vessel-btn .vb-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--amber);
+    }
+
+    .vessel-btn .vb-dims {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--text-cream);
+    }
+
+    .pour-dock {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+    }
+
+    .puddle-warning {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #ff9a62;
+      background: rgba(45, 16, 10, 0.85);
+      border: 1px solid rgba(255, 104, 54, 0.55);
+      border-radius: 7px;
+      padding: 3px 9px;
+    }
+
+    .puddle-warning.hidden {
+      display: none;
+    }
+
+    .btn-primary {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #1c120a;
+      background: linear-gradient(135deg, #ffd97a 0%, #ff9d2e 60%, #f06522 100%);
+      border: 1.5px solid #fff0c2;
+      border-radius: 12px;
+      padding: 12px 24px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(255, 138, 36, 0.42);
+      transition: transform 0.12s, box-shadow 0.15s, filter 0.15s;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 28px rgba(255, 166, 52, 0.58);
+      filter: brightness(1.06);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+      filter: grayscale(0.25);
+    }
+
+    .btn-secondary {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--text-cream);
+      background: rgba(34, 28, 32, 0.9);
+      border: 1px solid var(--border-brass);
+      border-radius: 10px;
+      padding: 9px 16px;
+      min-height: 42px;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--gold);
+    }
+
+    /* Title & Completion Overlays */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(28, 18, 12, 0.25) 0%, rgba(12, 10, 14, 0.72) 100%);
+      pointer-events: auto;
+    }
+
+    .modal-overlay.hidden {
+      display: none;
+    }
+
+    .title-panel {
+      background: rgba(18, 15, 19, 0.86);
+      border: 1.5px solid rgba(255, 188, 86, 0.56);
+      border-radius: 18px;
+      padding: 28px 34px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(255, 132, 36, 0.16);
+      backdrop-filter: blur(10px);
+    }
+
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    .title-panel h1 {
+      font-size: clamp(32px, 5vw, 44px);
+      line-height: 1.08;
+      margin: 0 0 10px;
+      color: #fff3d6;
+      text-shadow: 0 3px 16px rgba(255, 146, 42, 0.45);
+    }
+
+    .title-desc {
+      font-size: 16px;
+      color: #dfd2be;
+      line-height: 1.48;
+      margin: 0 0 18px;
+    }
+
+    .title-pillars {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .pillar-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(255, 174, 52, 0.12);
+      border: 1px solid rgba(255, 174, 52, 0.35);
+      color: #ffe2a8;
+    }
+
+    .control-hint {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 12px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 22px;
+    }
+
+    .summary-cell {
+      background: rgba(255, 174, 52, 0.1);
+      border: 1px solid rgba(255, 174, 52, 0.3);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .summary-cell .sc-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 22px;
+      color: var(--gold);
+    }
+
+    .summary-cell .sc-lbl {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Responsive adjustments for editor pane (~820px) and mobile landscape/portrait */
+    @media (max-width: 900px) {
+      .order-card {
+        max-width: 320px;
+        padding: 8px 11px;
+      }
+      .order-title {
+        font-size: 15px;
+      }
+      .order-prompt {
+        font-size: 13px;
+      }
+      .vessel-btn {
+        min-width: 96px;
+        padding: 7px 9px;
+      }
+      .btn-primary {
+        padding: 10px 18px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #hud-layer {
+        padding: 8px 12px;
+      }
+      .order-card {
+        max-width: 330px;
+        padding: 7px 10px;
+        margin-left: 44px;
+      }
+      .order-prompt {
+        font-size: 12px;
+        line-height: 1.28;
+      }
+      .order-source-pill {
+        margin-top: 4px;
+        padding: 3px 8px;
+        font-size: 12px;
+      }
+      .vessel-btn {
+        min-height: 44px;
+        min-width: 92px;
+        padding: 5px 9px;
+      }
+      .btn-primary {
+        min-height: 44px;
+        padding: 8px 16px;
+        font-size: 13px;
+      }
+      .title-panel {
+        padding: 16px 22px;
+      }
+      .title-desc {
+        font-size: 14px;
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="world-labels"></div>
+
+  <!-- Live-world Title Overlay -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="title-panel">
+      <div class="title-kicker">Grade 8 Math • Artisan Glassblowing Lab</div>
+      <h1>Molten Volume Foundry</h1>
+      <p class="title-desc">
+        Pour glowing amber glaze between cylinders, cones, and spheres. Master exact geometric volumes in terms of π before molten glass overflows onto the foundry floor.
+      </p>
+      <div class="title-pillars">
+        <span class="pillar-pill">V = πr²h</span>
+        <span class="pillar-pill">V = ⅓πr²h</span>
+        <span class="pillar-pill">V = ⁴⁄₃πr³</span>
+      </div>
+      <button id="btn-start" class="btn-primary" data-gate="loading" disabled>Warming Kiln...</button>
+      <div id="title-hint" class="control-hint">Click a vessel or press 1–4, then click Pour or press Space</div>
+    </div>
+  </div>
+
+  <!-- Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="hud-top">
+      <div class="order-card">
+        <div class="order-header">
+          <span id="order-badge" class="badge">Order 1 / 12</span>
+          <span id="order-mode-badge" class="badge discovery">Discovery Lab</span>
+        </div>
+        <h2 id="order-title" class="order-title">3 Cones into 1 Cylinder</h2>
+        <p id="order-prompt" class="order-prompt">Select a receiving vessel and pour molten glaze.</p>
+        <div id="order-source-pill" class="order-source-pill">Crucible: 36π cm³</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="stats-bar">
+          <div class="stat-item">
+            <span class="stat-label">Score</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Streak</span>
+            <span id="hud-streak" class="stat-value">0</span>
+          </div>
+          <div class="heat-wrap">
+            <span class="stat-label">Crucible Heat</span>
+            <div class="heat-track">
+              <div id="hud-heat-fill" class="heat-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tool-buttons">
+          <button id="btn-pi-mode" class="btn-chip active" title="Toggle exact π or 3.14 decimal">Mode: π</button>
+          <button id="btn-formulas" class="btn-chip" title="Show/Hide Volume Formulas">Formulas</button>
+          <button id="btn-mute" class="btn-chip" title="Toggle Audio">Sound: On</button>
+        </div>
+
+        <div id="formula-card" class="formula-card hidden">
+          <h3>Volume Formulas</h3>
+          <div class="formula-row">
+            <span>Cylinder</span>
+            <span class="formula-math">V = πr²h</span>
+          </div>
+          <div class="formula-row">
+            <span>Cone</span>
+            <span class="formula-math">V = ⅓πr²h</span>
+          </div>
+          <div class="formula-row">
+            <span>Sphere</span>
+            <span class="formula-math">V = ⁴⁄₃πr³</span>
+          </div>
+          <div class="formula-note">
+            • 3 equal cones fill 1 matching cylinder.<br>
+            • 1 sphere fills ⅔ of its bounding cylinder (h = 2r).
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="feedback-wrap">
+      <div id="feedback-banner" class="feedback-banner hidden">
+        <h3 id="feedback-title" class="feedback-title">Exact Match!</h3>
+        <p id="feedback-detail" class="feedback-detail"></p>
+        <div class="feedback-actions">
+          <button id="btn-next-order" class="btn-primary hidden">Next Order</button>
+          <button id="btn-retry-order" class="btn-secondary hidden">Try Another Mold</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="vessel-dock" class="vessel-dock"></div>
+      <div class="pour-dock">
+        <div id="puddle-warning" class="puddle-warning hidden">Glaze Puddle on Floor — Pour Speed Slowed</div>
+        <button id="btn-pour" class="btn-primary">Pour Glaze</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Completion / Mastery Modal -->
+  <div id="complete-overlay" class="modal-overlay hidden">
+    <div class="title-panel">
+      <div class="title-kicker">Apprenticeship Complete</div>
+      <h1>Master Glassblower</h1>
+      <p class="title-desc">
+        You completed all 12 foundry volume orders with luminous precision!
+      </p>
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <div id="sum-score" class="sc-num">0</div>
+          <div class="sc-lbl">Score</div>
+        </div>
+        <div class="summary-cell">
+          <div id="sum-streak" class="sc-num">0</div>
+          <div class="sc-lbl">Best Streak</div>
+        </div>
+        <div class="summary-cell">
+          <div id="sum-accuracy" class="sc-num">100%</div>
+          <div class="sc-lbl">Accuracy</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-endless" class="btn-primary">Endless Foundry</button>
+        <button id="btn-restart" class="btn-secondary">New Shift</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
