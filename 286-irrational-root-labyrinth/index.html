@@ -1,0 +1,1040 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Irrational Root Labyrinth</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="https://www.gstatic.com/pillowfort/touch-gamepad/v1.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --stone-dark: #10191d;
+      --stone-panel: rgba(16, 26, 30, 0.94);
+      --stone-card: rgba(24, 38, 43, 0.96);
+      --stone-border: #3d5b5e;
+      --stone-highlight: #5a7d79;
+      --emerald: #34f5a8;
+      --emerald-dim: #1b8c63;
+      --amber: #f7c552;
+      --amber-warm: #e69d35;
+      --danger: #ff5b5b;
+      --text-main: #edf5ef;
+      --text-muted: #a6c0b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0b1215;
+      color: var(--text-main);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport UI overlay layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .mono {
+      font-family: 'SpaceMono', monospace;
+    }
+
+    /* Top HUD Bar */
+    #hud-bar {
+      display: none;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding-left: 44px; /* clear host Play menu on phones */
+    }
+
+    #hud-bar.visible {
+      display: flex;
+    }
+
+    .hud-plate {
+      background: linear-gradient(180deg, rgba(22, 35, 40, 0.92), rgba(13, 21, 25, 0.95));
+      border: 2px solid var(--stone-border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(120, 180, 165, 0.2);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .hud-lantern-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .lantern-segments {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .lantern-seg {
+      width: 22px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1.5px solid #597c74;
+      background: rgba(15, 25, 28, 0.9);
+      transition: all 0.25s ease;
+    }
+
+    .lantern-seg.lit {
+      background: linear-gradient(180deg, #ffe285, #e29b2c);
+      border-color: #fff2bd;
+      box-shadow: 0 0 8px rgba(247, 197, 82, 0.75);
+    }
+
+    .lantern-fraction {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: var(--amber);
+      min-width: 30px;
+    }
+
+    .hud-chamber {
+      font-size: 15px;
+      color: var(--emerald);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+      white-space: nowrap;
+    }
+
+    .hud-score {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      color: var(--text-main);
+    }
+
+    .hud-btn {
+      background: rgba(24, 40, 44, 0.92);
+      border: 2px solid var(--stone-border);
+      color: var(--text-main);
+      border-radius: 8px;
+      min-width: 44px;
+      min-height: 40px;
+      padding: 6px 11px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .hud-btn:hover, .hud-btn:focus-visible {
+      border-color: var(--emerald);
+      background: rgba(30, 56, 56, 0.96);
+      outline: none;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Alert & Interaction Banners */
+    #status-banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(26, 14, 16, 0.92);
+      border: 2px solid var(--danger);
+      color: #ffd7d7;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 15px;
+      letter-spacing: 0.05em;
+      box-shadow: 0 0 18px rgba(255, 91, 91, 0.45);
+      display: none;
+      z-index: 24;
+      pointer-events: none;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    #status-banner.visible {
+      display: block;
+      animation: pulseWarn 0.75s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { box-shadow: 0 0 10px rgba(255, 91, 91, 0.35); }
+      to { box-shadow: 0 0 24px rgba(255, 91, 91, 0.8); }
+    }
+
+    #interact-pill {
+      position: fixed;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, rgba(20, 44, 39, 0.96), rgba(11, 25, 24, 0.98));
+      border: 2px solid var(--emerald);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 10px 20px;
+      min-height: 44px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6), 0 0 14px rgba(52, 245, 168, 0.35);
+      cursor: pointer;
+      pointer-events: auto;
+      display: none;
+      z-index: 23;
+      transition: transform 0.12s;
+    }
+
+    #interact-pill.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #interact-pill:active {
+      transform: translateX(-50%) scale(0.96);
+    }
+
+    /* Fullscreen Modal Overlays (Title, GameOver, Victory, Chamber Clear) */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      pointer-events: auto;
+      background: radial-gradient(circle at 50% 42%, rgba(10, 22, 24, 0.45), rgba(6, 12, 15, 0.82));
+    }
+
+    .screen-overlay.visible {
+      display: flex;
+    }
+
+    .stone-modal {
+      width: min(580px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(22, 36, 41, 0.96), rgba(12, 20, 24, 0.98));
+      border: 2.5px solid var(--stone-highlight);
+      border-radius: 14px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.78), 0 0 30px rgba(52, 245, 168, 0.14), inset 0 1px 0 rgba(160, 230, 200, 0.18);
+    }
+
+    .title-rune-badge {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      color: var(--emerald);
+      background: rgba(15, 42, 36, 0.85);
+      border: 1px solid var(--emerald-dim);
+      border-radius: 999px;
+      padding: 4px 14px;
+      margin-bottom: 10px;
+    }
+
+    .game-title {
+      margin: 0 0 8px 0;
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.08;
+      color: #f6ead0;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85), 0 0 22px rgba(52, 245, 168, 0.25);
+    }
+
+    .game-subtitle {
+      margin: 0 auto 18px auto;
+      max-width: 460px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .controls-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .ctrl-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: #d8ece4;
+      background: rgba(14, 24, 28, 0.88);
+      border: 1px solid var(--stone-border);
+      border-radius: 6px;
+      padding: 5px 10px;
+    }
+
+    .primary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 190px;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 2px solid var(--emerald);
+      background: linear-gradient(180deg, #1f6b53, #134436);
+      color: #f3fff9;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 18px rgba(52, 245, 168, 0.3);
+      transition: transform 0.12s, box-shadow 0.15s, background 0.15s;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      background: linear-gradient(180deg, #278568, #195846);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), 0 0 26px rgba(52, 245, 168, 0.55);
+      outline: none;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+
+    .secondary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 9px 18px;
+      border-radius: 8px;
+      border: 1.5px solid var(--stone-border);
+      background: rgba(24, 38, 43, 0.9);
+      color: var(--text-muted);
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      border-color: var(--amber);
+      color: var(--text-main);
+    }
+
+    /* ============================================================
+       NESTED-INTERVAL SQUEEZER OVERLAY (Carved Stone Number Line)
+       ============================================================ */
+    #squeezer-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+      background: rgba(6, 12, 15, 0.72);
+      z-index: 28;
+      pointer-events: auto;
+    }
+
+    #squeezer-overlay.visible {
+      display: flex;
+    }
+
+    .squeezer-tablet {
+      width: min(860px, 96vw);
+      max-height: 94dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #1b2a2f 0%, #111c20 100%);
+      border: 3px solid #4d6e6b;
+      border-radius: 16px;
+      padding: 14px 20px 16px 20px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85), inset 0 2px 0 rgba(168, 224, 206, 0.15);
+      position: relative;
+    }
+
+    .squeezer-tablet.shake {
+      animation: tabletShake 0.38s ease;
+    }
+
+    @keyframes tabletShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(9px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .squeezer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .step-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber);
+      background: rgba(45, 36, 16, 0.85);
+      border: 1px solid rgba(247, 197, 82, 0.5);
+      border-radius: 6px;
+      padding: 4px 10px;
+    }
+
+    .squeezer-title {
+      font-size: 18px;
+      color: var(--text-main);
+      margin: 0;
+    }
+
+    /* Target Emerald Root Rune + Side Area/Volume Cards */
+    .rune-stage {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .bracket-card {
+      background: rgba(12, 20, 24, 0.88);
+      border: 2px solid var(--stone-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .bracket-card.left-card {
+      border-color: #3f9f82;
+    }
+
+    .bracket-card.right-card {
+      border-color: #c99a3e;
+    }
+
+    .bracket-math {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .bracket-role {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .bracket-eq {
+      font-family: 'SpaceMono', monospace;
+      font-size: clamp(14px, 2.2vw, 18px);
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .bracket-compare {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--emerald);
+    }
+
+    .bracket-compare.bad {
+      color: var(--danger);
+    }
+
+    .geom-box-wrap {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .geom-box {
+      border: 2px solid var(--emerald);
+      background: rgba(52, 245, 168, 0.16);
+      border-radius: 3px;
+      transition: width 0.2s, height 0.2s;
+    }
+
+    .geom-box.right-geom {
+      border-color: var(--amber);
+      background: rgba(247, 197, 82, 0.16);
+    }
+
+    .target-rune-core {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 118px;
+      padding: 8px 16px;
+      border-radius: 12px;
+      background: radial-gradient(circle, rgba(24, 68, 55, 0.92), rgba(11, 25, 24, 0.96));
+      border: 2px solid var(--emerald);
+      box-shadow: 0 0 var(--rune-glow, 18px) rgba(52, 245, 168, var(--rune-alpha, 0.55));
+      animation: runePulse var(--rune-period, 1.8s) ease-in-out infinite;
+    }
+
+    @keyframes runePulse {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.05); filter: brightness(1.28); }
+    }
+
+    .target-rune-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: clamp(22px, 3.6vw, 32px);
+      color: #b7ffdf;
+      text-shadow: 0 0 12px rgba(52, 245, 168, 0.9);
+      line-height: 1.1;
+    }
+
+    .target-rune-hint {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--emerald);
+      margin-top: 2px;
+    }
+
+    /* Carved Stone Number Line Track */
+    .number-line-shell {
+      position: relative;
+      background: linear-gradient(180deg, #10191d, #19272c 50%, #0e161a);
+      border: 2px solid #3c585a;
+      border-radius: 12px;
+      padding: 26px 24px 22px 24px;
+      margin-bottom: 12px;
+      touch-action: none;
+      transition: transform 0.35s ease;
+    }
+
+    .number-line-shell.zoom-flash {
+      animation: zoomPulse 0.55s ease;
+    }
+
+    @keyframes zoomPulse {
+      0% { transform: scale(0.96); box-shadow: 0 0 0 rgba(52, 245, 168, 0); }
+      50% { transform: scale(1.02); box-shadow: 0 0 32px rgba(52, 245, 168, 0.75); }
+      100% { transform: scale(1); box-shadow: 0 0 0 rgba(52, 245, 168, 0); }
+    }
+
+    .nl-track {
+      position: relative;
+      height: 54px;
+      width: 100%;
+    }
+
+    .nl-rail {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 24px;
+      height: 6px;
+      background: #2d4347;
+      border-radius: 3px;
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.75);
+    }
+
+    .nl-interval-fill {
+      position: absolute;
+      top: 21px;
+      height: 12px;
+      background: linear-gradient(90deg, rgba(52, 245, 168, 0.45), rgba(52, 245, 168, 0.75), rgba(247, 197, 82, 0.55));
+      border-radius: 6px;
+      box-shadow: 0 0 14px rgba(52, 245, 168, 0.55);
+      pointer-events: none;
+    }
+
+    .nl-ticks {
+      position: absolute;
+      inset: 0;
+    }
+
+    .nl-tick {
+      position: absolute;
+      top: 14px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .nl-tick-mark {
+      width: 3px;
+      height: 22px;
+      background: #6f9490;
+      border-radius: 2px;
+    }
+
+    .nl-tick-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: #b7cfc7;
+      margin-top: 6px;
+    }
+
+    .nl-handle {
+      position: absolute;
+      top: 3px;
+      transform: translateX(-50%);
+      width: 34px;
+      height: 44px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: grab;
+      z-index: 5;
+      touch-action: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7);
+    }
+
+    .nl-handle:active {
+      cursor: grabbing;
+      transform: translateX(-50%) scale(1.08);
+    }
+
+    .nl-handle.left-handle {
+      background: linear-gradient(180deg, #279c73, #175c45);
+      border: 2px solid #8effd0;
+      color: #f0fff8;
+    }
+
+    .nl-handle.right-handle {
+      background: linear-gradient(180deg, #c98f2b, #7d5314);
+      border: 2px solid #ffe49c;
+      color: #fff9ea;
+    }
+
+    .squeezer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .nudge-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nudge-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 8px;
+      border: 2px solid var(--stone-border);
+      background: rgba(20, 34, 38, 0.95);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .nudge-btn:hover {
+      border-color: var(--emerald);
+    }
+
+    .nudge-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--text-muted);
+      min-width: 56px;
+      text-align: center;
+    }
+
+    .squeezer-feedback {
+      min-height: 22px;
+      margin-top: 8px;
+      font-size: 14px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .squeezer-feedback.error {
+      color: #ff9c9c;
+    }
+
+    .squeezer-feedback.success {
+      color: var(--emerald);
+    }
+
+    /* ============================================================
+       RATIONAL vs IRRATIONAL VAULT GATE OVERLAY
+       ============================================================ */
+    #vault-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(6, 12, 15, 0.74);
+      z-index: 28;
+      pointer-events: auto;
+    }
+
+    #vault-overlay.visible {
+      display: flex;
+    }
+
+    .vault-tablet {
+      width: min(680px, 95vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #1b2a2f 0%, #111c20 100%);
+      border: 3px solid #4d6e6b;
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85);
+      text-align: center;
+    }
+
+    .vault-progress {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--emerald);
+      margin-bottom: 10px;
+    }
+
+    .vault-rune-card {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 210px;
+      padding: 14px 26px;
+      margin: 6px auto 16px auto;
+      background: radial-gradient(circle, rgba(27, 52, 50, 0.96), rgba(14, 24, 27, 0.98));
+      border: 2.5px solid var(--amber);
+      border-radius: 14px;
+      box-shadow: 0 0 24px rgba(247, 197, 82, 0.25);
+    }
+
+    .vault-rune-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: clamp(28px, 5vw, 40px);
+      color: #fff3cf;
+      text-shadow: 0 0 12px rgba(247, 197, 82, 0.55);
+    }
+
+    .vault-gates-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .vault-choice-btn {
+      min-height: 82px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 2.5px solid var(--stone-border);
+      background: linear-gradient(180deg, rgba(24, 42, 46, 0.96), rgba(13, 24, 28, 0.98));
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .vault-choice-btn.rational:hover, .vault-choice-btn.rational:focus-visible {
+      border-color: var(--amber);
+      box-shadow: 0 0 18px rgba(247, 197, 82, 0.35);
+      outline: none;
+    }
+
+    .vault-choice-btn.irrational:hover, .vault-choice-btn.irrational:focus-visible {
+      border-color: var(--emerald);
+      box-shadow: 0 0 18px rgba(52, 245, 168, 0.35);
+      outline: none;
+    }
+
+    .vault-choice-btn:active {
+      transform: scale(0.97);
+    }
+
+    .vault-choice-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .vault-choice-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 440px) {
+      .squeezer-tablet, .vault-tablet {
+        padding: 10px 14px;
+      }
+      .rune-stage {
+        margin-bottom: 8px;
+      }
+      .number-line-shell {
+        padding: 18px 18px 16px 18px;
+        margin-bottom: 8px;
+      }
+      .stone-modal {
+        padding: 14px 18px;
+      }
+      .game-subtitle {
+        margin-bottom: 10px;
+        font-size: 13px;
+      }
+      .controls-strip {
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Persistent Top HUD -->
+    <div id="hud-bar">
+      <div class="hud-plate">
+        <div class="hud-lantern-group">
+          <span class="hud-label">Lantern</span>
+          <div class="lantern-segments" id="lantern-segments">
+            <div class="lantern-seg lit"></div>
+            <div class="lantern-seg lit"></div>
+            <div class="lantern-seg lit"></div>
+            <div class="lantern-seg lit"></div>
+          </div>
+          <span class="lantern-fraction" id="lantern-fraction">4/4</span>
+        </div>
+        <span class="hud-chamber" id="hud-chamber">Chamber 1: Hall of Squares</span>
+      </div>
+
+      <div class="hud-plate">
+        <span class="hud-score" id="hud-score">Score 0</span>
+        <button id="mute-btn" class="hud-btn" type="button" aria-label="Toggle Audio">SFX ON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Golem Alert Banner -->
+  <div id="status-banner">ANCIENT GOLEM ALERTED — EVADE OR LEAP OVER!</div>
+
+  <!-- Contextual Interact Button -->
+  <button id="interact-pill" type="button">Inspect Root Lock</button>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="screen-overlay visible">
+    <div class="stone-modal">
+      <div class="title-rune-badge">√50 • ³√30 • GRADE 8 LABYRINTH</div>
+      <h1 class="game-title">Irrational Root Labyrinth</h1>
+      <p class="game-subtitle">
+        Carry your glowing caliper lantern through ancient geometric ruins. Pinch irrational square and cube roots between integers and tenths, sort rational from irrational vault runes, and outrun awakened stone golems.
+      </p>
+      <div class="controls-strip" id="title-controls">
+        <span class="ctrl-chip">A / D or ← / → Move</span>
+        <span class="ctrl-chip">W / ↑ Jump</span>
+        <span class="ctrl-chip">E / Space Inspect Lock</span>
+      </div>
+      <button id="start-btn" class="primary-btn" type="button" disabled>Loading Ruins...</button>
+    </div>
+  </div>
+
+  <!-- Nested-Interval Squeezer Overlay -->
+  <div id="squeezer-overlay">
+    <div class="squeezer-tablet" id="squeezer-tablet">
+      <div class="squeezer-header">
+        <span class="step-badge" id="sq-step-badge">STEP 1 OF 2 • CONSECUTIVE INTEGERS</span>
+        <h2 class="squeezer-title" id="sq-title">Trap the Irrational Root</h2>
+        <button id="sq-close-btn" class="secondary-btn" type="button">Step Back</button>
+      </div>
+
+      <div class="rune-stage">
+        <div class="bracket-card left-card">
+          <div class="bracket-math">
+            <span class="bracket-role">Left Bracket</span>
+            <span class="bracket-eq" id="sq-left-eq">7² = 49</span>
+            <span class="bracket-compare" id="sq-left-cmp">49 &lt; 50</span>
+          </div>
+          <div class="geom-box-wrap">
+            <div class="geom-box" id="sq-left-geom" style="width: 24px; height: 24px;"></div>
+          </div>
+        </div>
+
+        <div class="target-rune-core" id="sq-rune-core">
+          <span class="target-rune-val" id="sq-target-val">√50</span>
+          <span class="target-rune-hint" id="sq-resonance-label">RESONANCE: NEAR</span>
+        </div>
+
+        <div class="bracket-card right-card">
+          <div class="geom-box-wrap">
+            <div class="geom-box right-geom" id="sq-right-geom" style="width: 30px; height: 30px;"></div>
+          </div>
+          <div class="bracket-math" style="text-align: right;">
+            <span class="bracket-role">Right Bracket</span>
+            <span class="bracket-eq" id="sq-right-eq">8² = 64</span>
+            <span class="bracket-compare" id="sq-right-cmp">50 &lt; 64</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="number-line-shell" id="nl-shell">
+        <div class="nl-track" id="nl-track">
+          <div class="nl-rail"></div>
+          <div class="nl-interval-fill" id="nl-fill"></div>
+          <div class="nl-ticks" id="nl-ticks"></div>
+          <div class="nl-handle left-handle" id="nl-left-handle" role="slider" aria-label="Left Bracket">L</div>
+          <div class="nl-handle right-handle" id="nl-right-handle" role="slider" aria-label="Right Bracket">R</div>
+        </div>
+      </div>
+
+      <div class="squeezer-controls">
+        <div class="nudge-group">
+          <button id="sq-left-dec" class="nudge-btn" type="button" aria-label="Decrease Left Bracket">−</button>
+          <span class="nudge-tag" id="sq-left-val">L: 7</span>
+          <button id="sq-left-inc" class="nudge-btn" type="button" aria-label="Increase Left Bracket">+</button>
+        </div>
+
+        <button id="sq-lock-btn" class="primary-btn" type="button" style="min-width: 170px; min-height: 44px; font-size: 16px; padding: 8px 20px;">
+          Pinch Interval
+        </button>
+
+        <div class="nudge-group">
+          <button id="sq-right-dec" class="nudge-btn" type="button" aria-label="Decrease Right Bracket">−</button>
+          <span class="nudge-tag" id="sq-right-val">R: 8</span>
+          <button id="sq-right-inc" class="nudge-btn" type="button" aria-label="Increase Right Bracket">+</button>
+        </div>
+      </div>
+
+      <div class="squeezer-feedback" id="sq-feedback">
+        Slide or drag brackets so they trap the root between consecutive integers.
+      </div>
+    </div>
+  </div>
+
+  <!-- Rational vs Irrational Vault Gate Overlay -->
+  <div id="vault-overlay">
+    <div class="vault-tablet" id="vault-tablet">
+      <div class="squeezer-header">
+        <span class="step-badge">VAULT GATE SORTING</span>
+        <h2 class="squeezer-title">Classify the Ancient Rune</h2>
+        <button id="vault-close-btn" class="secondary-btn" type="button">Step Back</button>
+      </div>
+
+      <div class="vault-progress" id="vault-progress">Rune 1 of 3</div>
+
+      <div class="vault-rune-card">
+        <span class="vault-rune-num" id="vault-rune-num">√16</span>
+      </div>
+
+      <div class="vault-gates-row">
+        <button id="vault-rational-btn" class="vault-choice-btn rational" type="button">
+          <span class="vault-choice-title">Rational Vault</span>
+          <span class="vault-choice-sub">Fraction, integer, terminating or repeating decimal</span>
+        </button>
+        <button id="vault-irrational-btn" class="vault-choice-btn irrational" type="button">
+          <span class="vault-choice-title">Irrational Vault</span>
+          <span class="vault-choice-sub">Non-repeating, non-terminating root or π</span>
+        </button>
+      </div>
+
+      <div class="squeezer-feedback" id="vault-feedback">
+        Choose the vault gate that matches this number. Wrong sorts alert nearby golems!
+      </div>
+    </div>
+  </div>
+
+  <!-- Chamber Clear / Game Over / Victory Modal -->
+  <div id="result-overlay" class="screen-overlay">
+    <div class="stone-modal">
+      <div class="title-rune-badge" id="result-badge">CHAMBER UNLOCKED</div>
+      <h2 class="game-title" id="result-title">Sanctuary Reached</h2>
+      <p class="game-subtitle" id="result-desc"></p>
+      <div class="controls-strip" id="result-stats"></div>
+      <button id="result-btn" class="primary-btn" type="button">Continue</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

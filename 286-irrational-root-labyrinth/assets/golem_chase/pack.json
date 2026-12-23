@@ -1,0 +1,66 @@
+{
+  "golem_chase": {
+    "files": [
+      {
+        "type": "image",
+        "key": "golem_chase__f000",
+        "url": "assets/golem_chase/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f001",
+        "url": "assets/golem_chase/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f002",
+        "url": "assets/golem_chase/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f003",
+        "url": "assets/golem_chase/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f004",
+        "url": "assets/golem_chase/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f005",
+        "url": "assets/golem_chase/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f006",
+        "url": "assets/golem_chase/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f007",
+        "url": "assets/golem_chase/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f008",
+        "url": "assets/golem_chase/frame_008.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f009",
+        "url": "assets/golem_chase/frame_009.png"
+      },
+      {
+        "type": "image",
+        "key": "golem_chase__f010",
+        "url": "assets/golem_chase/frame_010.png"
+      },
+      {
+        "type": "animation",
+        "key": "golem_chase__anims",
+        "url": "assets/golem_chase/animation.json"
+      }
+    ]
+  }
+}

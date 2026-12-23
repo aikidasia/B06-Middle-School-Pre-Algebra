@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Sample Space Spinner Fair</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="ui-root">
+    <!-- Title Overlay (over live animated carnival workbench) -->
+    <div id="title-overlay" class="overlay-screen">
+      <div class="title-marquee">
+        <div class="marquee-bulbs" aria-hidden="true"></div>
+        <img class="title-badge-img" src="assets/sprites/auditor_badge.png" alt="Fair-Play Auditor Badge">
+        <div class="title-kicker">GRADE 7 PROBABILITY &amp; COMPOUND EVENTS</div>
+        <h1 class="title-heading">SAMPLE SPACE<br>SPINNER FAIR</h1>
+        <p class="title-sub">Map compound sample spaces with trees &amp; grids, spin 100× fast-forward trials, and stamp every carnival booth <strong>FAIR</strong> or <strong>RIGGED</strong>!</p>
+        <div class="title-actions">
+          <button id="btn-start" class="btn-carnival btn-primary-gold" type="button">START AUDIT</button>
+        </div>
+        <div id="title-highscore" class="title-meta"></div>
+      </div>
+    </div>
+
+    <!-- Active Gameplay Workbench HUD -->
+    <div id="hud-root" class="hud-hidden">
+      <!-- Top Marquee Bar -->
+      <header class="top-marquee">
+        <div class="booth-tabs" id="booth-tabs" role="tablist" aria-label="Carnival Booths"></div>
+        <div class="hud-stats">
+          <div class="stat-pill">
+            <span class="stat-label">SCORE</span>
+            <span class="stat-val" id="hud-score">0</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">BADGES</span>
+            <span class="stat-val" id="hud-badges">0/4</span>
+          </div>
+          <button id="btn-tuner" class="btn-mini btn-brass" type="button" title="Inspect or Tune Booth Segments">TUNE</button>
+          <button id="btn-mute" class="btn-mini btn-brass" type="button" title="Toggle Sound">SFX ON</button>
+        </div>
+      </header>
+
+      <!-- Main 2-Column Workbench -->
+      <main class="workbench-grid">
+        <!-- Left Column: Open Stage Window for Phaser Apparatus + Trial & Stamp Controls -->
+        <section class="left-stage-col">
+          <div class="stage-banner" id="booth-banner">
+            <div class="stage-banner-title" id="booth-title">Booth 1</div>
+            <div class="target-pill" id="target-pill">TARGET: Red + Heads</div>
+          </div>
+
+          <!-- Mystery Swap / Twist Banner (hidden until triggered) -->
+          <div class="twist-banner hidden" id="twist-banner"></div>
+
+          <!-- Transparent spacer over Phaser canvas so live Spinner/Coin/Die/Marble Bag shine through -->
+          <div class="stage-viewport-spacer" id="stage-spacer"></div>
+
+          <!-- Trial & Audit Verdict Deck -->
+          <div class="control-deck">
+            <div class="last-result-chip hidden" id="last-result-chip"></div>
+            <div class="trial-buttons">
+              <button id="btn-trial-1" class="btn-carnival btn-crimson" type="button">1× TRIAL</button>
+              <button id="btn-trial-10" class="btn-carnival btn-teal" type="button">10× FAST</button>
+              <button id="btn-trial-100" class="btn-carnival btn-primary-gold" type="button">100× TURBO</button>
+              <button id="btn-reset-trials" class="btn-mini btn-wood" type="button" title="Reset Trials">CLR</button>
+            </div>
+            <div class="stamp-row">
+              <button id="btn-stamp-fair" class="btn-stamp btn-fair" type="button">
+                <span class="stamp-title">STAMP FAIR</span>
+                <span class="stamp-sub" id="stamp-hint-fair">Run 20+ trials</span>
+              </button>
+              <button id="btn-stamp-rigged" class="btn-stamp btn-rigged" type="button">
+                <span class="stamp-title">STAMP RIGGED</span>
+                <span class="stamp-sub" id="stamp-hint-rigged">Run 20+ trials</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Column: Sample Space Mapper (Tree / Grid) + Live Frequency Bar Chart -->
+        <section class="right-workbench-col">
+          <!-- Panel 1: Sample Space Mapper -->
+          <div class="parchment-panel mapper-panel">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="step-badge" id="step1-badge">1</span>
+                <h2 class="panel-title">SAMPLE SPACE MAPPER</h2>
+              </div>
+              <div class="mode-toggle" role="group" aria-label="Diagram View">
+                <button id="btn-view-tree" class="btn-toggle active" type="button">TREE DIAGRAM</button>
+                <button id="btn-view-grid" class="btn-toggle" type="button">OUTCOME GRID</button>
+              </div>
+            </div>
+
+            <div class="mapper-instruction" id="mapper-instruction">
+              Tap the winning outcome(s) for <strong id="instr-target">Red + Heads</strong>, then lock in the exact theoretical probability!
+            </div>
+
+            <div class="diagram-viewport" id="diagram-viewport"></div>
+
+            <!-- Theoretical Probability Lock-In Bar -->
+            <div class="theo-lock-bar" id="theo-lock-bar">
+              <div class="theo-prompt" id="theo-prompt">Exact P(Target):</div>
+              <div class="theo-choices" id="theo-choices"></div>
+            </div>
+          </div>
+
+          <!-- Panel 2: Live Experimental vs Theoretical Bar Chart -->
+          <div class="parchment-panel chart-panel" id="chart-panel">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <span class="step-badge" id="step2-badge">2</span>
+                <h2 class="panel-title">LIVE FREQUENCY BARS</h2>
+                <span class="trial-counter-chip" id="trial-counter">0 TRIALS</span>
+              </div>
+              <div class="convergence-badge" id="convergence-badge">COLLECTING DATA</div>
+            </div>
+            <div class="chart-summary-row" id="chart-summary-row">
+              <span>Target Exp: <strong id="stat-exp-pct">0.0%</strong></span>
+              <span>Target Theo: <strong id="stat-theo-pct">12.5%</strong></span>
+              <span>Drift: <strong id="stat-drift">—</strong></span>
+            </div>
+            <div class="bars-container" id="bars-container"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Booth Segment Inspector / Tuner Modal -->
+    <div id="tuner-modal" class="modal-backdrop hidden">
+      <div class="modal-card tuner-card">
+        <div class="modal-header">
+          <h3>BOOTH APPARATUS INSPECTOR &amp; TUNER</h3>
+          <button id="btn-close-tuner" class="btn-mini btn-wood" type="button">×</button>
+        </div>
+        <p class="modal-desc">Inspect the advertised odds for each stage. You can tune Stage 1 weights to test custom probability trees, or restore the official carnival booth for auditing.</p>
+        <div id="tuner-body" class="tuner-body"></div>
+        <div class="modal-footer">
+          <button id="btn-restore-booth" class="btn-mini btn-wood" type="button">RESTORE OFFICIAL BOOTH</button>
+          <button id="btn-apply-tuner" class="btn-carnival btn-primary-gold" type="button">DONE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Audit Verdict Report Modal -->
+    <div id="verdict-modal" class="modal-backdrop hidden">
+      <div class="modal-card verdict-card">
+        <div class="verdict-stamp-seal" id="verdict-seal">FAIR</div>
+        <h3 class="verdict-heading" id="verdict-heading">AUDIT VERIFIED!</h3>
+        <p class="verdict-explanation" id="verdict-explanation"></p>
+        <div class="verdict-metrics" id="verdict-metrics"></div>
+        <div class="modal-footer">
+          <button id="btn-retry-booth" class="btn-mini btn-wood" type="button">RE-TEST BOOTH</button>
+          <button id="btn-next-booth" class="btn-carnival btn-primary-gold" type="button">NEXT BOOTH →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grand Finale / All Booths Audited Modal -->
+    <div id="gameover-modal" class="modal-backdrop hidden">
+      <div class="modal-card finale-card">
+        <img class="finale-badge-img" src="assets/sprites/auditor_badge.png" alt="Master Auditor Badge">
+        <div class="title-kicker">CARNIVAL FAIR-PLAY REPORT COMPLETE</div>
+        <h3 class="verdict-heading" id="finale-heading">MASTER PROBABILITY AUDITOR!</h3>
+        <div class="finale-score-big" id="finale-score">0 PTS</div>
+        <p class="verdict-explanation" id="finale-summary"></p>
+        <div class="modal-footer">
+          <button id="btn-play-again" class="btn-carnival btn-primary-gold" type="button">NEW FAIR AUDIT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Orbital Laser Array</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #060A14;
+      --bg-panel: rgba(9, 17, 32, 0.88);
+      --bg-panel-solid: #0B1426;
+      --border-dim: rgba(0, 240, 255, 0.22);
+      --border-bright: rgba(0, 240, 255, 0.65);
+      --cyan: #00F0FF;
+      --cyan-soft: #7DF9FF;
+      --emerald: #00FFA3;
+      --amber: #FFB020;
+      --magenta: #F472B6;
+      --danger: #FF4D6A;
+      --text-main: #E6F6FF;
+      --text-dim: #8BA8C6;
+      --font-ui: 'Chakra Petch', system-ui, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      z-index: 10;
+    }
+
+    /* Top Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 44px;
+      flex-shrink: 0;
+      /* Clear host play menu button on top-left on small screens */
+      padding-left: 44px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .hud-value {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .hud-value.streak {
+      color: var(--amber);
+    }
+
+    #shields-container {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .shield-cell {
+      width: 16px;
+      height: 10px;
+      border-radius: 2px;
+      background: var(--cyan);
+      box-shadow: 0 0 8px rgba(0, 240, 255, 0.75);
+      transition: opacity 0.25s, background 0.25s, box-shadow 0.25s;
+    }
+
+    .shield-cell.lost {
+      background: rgba(255, 77, 106, 0.22);
+      border: 1px solid rgba(255, 77, 106, 0.5);
+      box-shadow: none;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.12);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Main play workspace: leaves room for canvas on left/top and console on right/bottom */
+    #play-workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    #grid-spacer {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      position: relative;
+    }
+
+    /* Compact 1-line mission hint pill above grid */
+    #hint-banner {
+      background: rgba(6, 13, 26, 0.84);
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 13px;
+      color: #CBEFFF;
+      letter-spacing: 0.02em;
+      text-align: center;
+      max-width: 96%;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    #hint-banner.locked {
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+
+    #hint-banner.miss {
+      border-color: var(--danger);
+      color: #FF9EB0;
+    }
+
+    /* Right Telemetry Console */
+    #console-panel {
+      pointer-events: auto;
+      width: 288px;
+      max-width: 34vw;
+      flex-shrink: 0;
+      align-self: center;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(0, 240, 255, 0.14);
+    }
+
+    .console-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.15);
+      padding-bottom: 8px;
+    }
+
+    .console-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .status-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.06em;
+      background: rgba(0, 240, 255, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+    }
+
+    .status-badge.locked {
+      background: rgba(0, 255, 163, 0.16);
+      color: var(--emerald);
+      border-color: var(--emerald);
+      box-shadow: 0 0 12px rgba(0, 255, 163, 0.3);
+    }
+
+    .status-badge.miss {
+      background: rgba(255, 77, 106, 0.16);
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    /* Live Equation Display */
+    #equation-readout-box {
+      background: rgba(4, 9, 18, 0.9);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    #equation-readout {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--cyan);
+      text-shadow: 0 0 12px rgba(0, 240, 255, 0.55);
+      letter-spacing: 0.02em;
+    }
+
+    #equation-readout.locked {
+      color: var(--emerald);
+      text-shadow: 0 0 14px rgba(0, 255, 163, 0.65);
+    }
+
+    #equation-sub {
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+    }
+
+    /* Mode Switcher */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: rgba(4, 9, 18, 0.7);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 240, 255, 0.16);
+    }
+
+    .mode-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: var(--text-dim);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 7px 6px;
+      cursor: pointer;
+      min-height: 36px;
+      transition: all 0.15s;
+    }
+
+    .mode-tab.active {
+      background: rgba(0, 240, 255, 0.16);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* Dial Control Blocks */
+    .control-block {
+      background: rgba(6, 13, 26, 0.7);
+      border: 1px solid rgba(0, 240, 255, 0.16);
+      border-radius: 8px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .control-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .control-row-head span.accent {
+      color: var(--cyan-soft);
+      font-family: var(--font-mono);
+    }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .step-btn {
+      background: rgba(0, 240, 255, 0.1);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 7px;
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      min-width: 44px;
+      min-height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s, transform 0.08s, border-color 0.12s;
+    }
+
+    .step-btn:hover, .step-btn:focus-visible {
+      background: rgba(0, 240, 255, 0.24);
+      border-color: var(--cyan);
+      outline: none;
+    }
+
+    .step-btn:active {
+      transform: scale(0.94);
+    }
+
+    .step-btn.sign-btn {
+      font-family: var(--font-ui);
+      font-size: 13px;
+      padding: 0 10px;
+      min-width: 52px;
+      color: var(--amber);
+      border-color: rgba(255, 176, 32, 0.45);
+      background: rgba(255, 176, 32, 0.1);
+    }
+
+    .step-btn.sign-btn:hover {
+      background: rgba(255, 176, 32, 0.22);
+      border-color: var(--amber);
+    }
+
+    .step-val {
+      flex: 1;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .slope-pair {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slope-sub-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      width: 42px;
+    }
+
+    /* Equation Input Mode */
+    #eq-controls {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #eq-input {
+      width: 100%;
+      background: rgba(4, 9, 18, 0.95);
+      border: 1px solid var(--border-bright);
+      border-radius: 8px;
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      padding: 10px 12px;
+      outline: none;
+      user-select: text;
+    }
+
+    #eq-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.3);
+    }
+
+    #eq-parse-msg {
+      font-size: 12px;
+      color: var(--text-dim);
+      min-height: 16px;
+    }
+
+    #eq-parse-msg.error {
+      color: var(--danger);
+    }
+
+    #eq-parse-msg.ok {
+      color: var(--emerald);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      background: rgba(0, 240, 255, 0.09);
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      border-radius: 6px;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 38px;
+      min-height: 36px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    .chip-btn:hover {
+      background: rgba(0, 240, 255, 0.2);
+    }
+
+    /* Primary FIRE Button */
+    #fire-btn {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 9px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(180deg, rgba(0, 240, 255, 0.24) 0%, rgba(0, 145, 190, 0.28) 100%);
+      color: #FFFFFF;
+      font-family: var(--font-ui);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.25);
+      transition: all 0.15s;
+    }
+
+    #fire-btn:hover, #fire-btn:focus-visible {
+      background: linear-gradient(180deg, rgba(0, 240, 255, 0.4) 0%, rgba(0, 165, 210, 0.45) 100%);
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.5);
+      outline: none;
+    }
+
+    #fire-btn.ready {
+      border-color: var(--emerald);
+      background: linear-gradient(180deg, rgba(0, 255, 163, 0.34) 0%, rgba(0, 180, 125, 0.42) 100%);
+      box-shadow: 0 0 24px rgba(0, 255, 163, 0.55);
+      animation: pulse-ready 1.2s ease-in-out infinite;
+    }
+
+    #fire-btn:active {
+      transform: scale(0.97);
+    }
+
+    @keyframes pulse-ready {
+      0%, 100% { box-shadow: 0 0 18px rgba(0, 255, 163, 0.45); }
+      50% { box-shadow: 0 0 30px rgba(0, 255, 163, 0.85); }
+    }
+
+    /* Fullscreen Overlays (Title & Game Over) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(6, 12, 24, 0.62) 0%, rgba(4, 8, 16, 0.86) 100%);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(460px, 94vw);
+      background: rgba(9, 17, 32, 0.94);
+      border: 1px solid rgba(0, 240, 255, 0.45);
+      border-radius: 16px;
+      padding: 28px 26px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 36px rgba(0, 240, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .modal-title {
+      font-size: clamp(28px, 5vw, 40px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 0.06em;
+      color: #FFFFFF;
+      text-shadow: 0 0 20px rgba(0, 240, 255, 0.45);
+    }
+
+    .modal-desc {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #BDD8EE;
+    }
+
+    .modal-formula {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      color: var(--cyan);
+      background: rgba(0, 240, 255, 0.08);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      border-radius: 8px;
+      padding: 8px 14px;
+      align-self: center;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(4, 9, 18, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.2);
+      border-radius: 8px;
+      padding: 10px 6px;
+    }
+
+    .stat-box .hud-label {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .stat-box .hud-value {
+      font-size: 18px;
+    }
+
+    .cta-btn {
+      background: linear-gradient(180deg, #00F0FF 0%, #00A8CC 100%);
+      color: #04101C;
+      border: none;
+      border-radius: 10px;
+      font-family: var(--font-ui);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      min-height: 52px;
+      padding: 12px 24px;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.45);
+      transition: transform 0.12s, box-shadow 0.15s;
+    }
+
+    .cta-btn:hover, .cta-btn:focus-visible {
+      box-shadow: 0 0 32px rgba(0, 240, 255, 0.75);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .cta-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Compact Landscape Phone (e.g. 844x390) */
+    @media (max-height: 460px) and (orientation: landscape) {
+      #hud-root {
+        padding: calc(4px + var(--safe-top)) calc(10px + var(--safe-right)) calc(4px + var(--safe-bottom)) calc(10px + var(--safe-left));
+      }
+      #top-bar {
+        min-height: 32px;
+      }
+      .hud-pill {
+        padding: 3px 8px;
+      }
+      .hud-label {
+        font-size: 10px;
+      }
+      .hud-value {
+        font-size: 13px;
+      }
+      .icon-btn {
+        min-height: 32px;
+        padding: 0 9px;
+        font-size: 12px;
+      }
+      #play-workspace {
+        margin-top: 4px;
+        gap: 8px;
+      }
+      #hint-banner {
+        font-size: 11px;
+        padding: 2px 10px;
+      }
+      #console-panel {
+        width: 264px;
+        max-height: 100%;
+        padding: 6px 8px;
+        gap: 5px;
+      }
+      .console-header {
+        display: none;
+      }
+      #equation-readout-box {
+        padding: 3px 6px;
+      }
+      #equation-readout {
+        font-size: 16px;
+      }
+      #equation-sub {
+        display: none;
+      }
+      .mode-tabs {
+        padding: 2px;
+        gap: 4px;
+      }
+      .mode-tab {
+        min-height: 26px;
+        padding: 2px 4px;
+        font-size: 11px;
+      }
+      .slope-pair {
+        gap: 5px;
+      }
+      .control-block {
+        padding: 4px 6px;
+        gap: 3px;
+      }
+      .control-row-head {
+        font-size: 10px;
+      }
+      .step-btn {
+        min-width: 34px;
+        min-height: 30px;
+        font-size: 15px;
+      }
+      .step-btn.sign-btn {
+        min-width: 40px;
+        font-size: 11px;
+        padding: 0 5px;
+      }
+      .step-val {
+        font-size: 15px;
+      }
+      #eq-input {
+        padding: 6px 8px;
+        font-size: 15px;
+      }
+      #fire-btn {
+        min-height: 34px;
+        font-size: 13px;
+      }
+    }
+
+    #hud-root.hud-hidden {
+      display: none !important;
+    }
+
+    /* Portrait Phone / Narrow Viewport */
+    @media (max-width: 720px) and (orientation: portrait) {
+      #play-workspace {
+        flex-direction: column;
+        gap: 8px;
+      }
+      #console-panel {
+        width: 100%;
+        max-width: 100%;
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      #dial-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      #equation-readout-box {
+        padding: 6px 10px;
+      }
+      #equation-readout {
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Diegetic Telemetry HUD -->
+  <div id="hud-root" class="hud-hidden">
+    <header id="top-bar">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Wave</span>
+          <span class="hud-value" id="hud-wave">1</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="hud-score">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Streak</span>
+          <span class="hud-value streak" id="hud-streak">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill" aria-label="Array Shields">
+          <span class="hud-label">Shields</span>
+          <div id="shields-container">
+            <span class="shield-cell"></span>
+            <span class="shield-cell"></span>
+            <span class="shield-cell"></span>
+          </div>
+        </div>
+        <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle Audio">SFX ON</button>
+      </div>
+    </header>
+
+    <main id="play-workspace">
+      <div id="grid-spacer">
+        <div id="hint-banner">Drag the cyan emitter (b) and tune slope (m) to thread all beacons</div>
+      </div>
+
+      <aside id="console-panel" aria-label="Laser Telemetry Console">
+        <div class="console-header">
+          <span class="console-title">Beam Telemetry</span>
+          <span class="status-badge" id="status-badge">TUNING</span>
+        </div>
+
+        <div id="equation-readout-box">
+          <div id="equation-readout">y = x</div>
+          <div id="equation-sub">SLOPE-INTERCEPT FORM (y = mx + b)</div>
+        </div>
+
+        <div class="mode-tabs" role="tablist">
+          <button id="tab-dial" class="mode-tab active" type="button" role="tab" aria-selected="true">SLOPE DIAL</button>
+          <button id="tab-equation" class="mode-tab" type="button" role="tab" aria-selected="false">TYPE EQ</button>
+        </div>
+
+        <div id="dial-controls" class="slope-pair">
+          <div class="control-block">
+            <div class="control-row-head">
+              <span>Y-Intercept (b)</span>
+              <span class="accent" id="b-coord-label">(0, 0)</span>
+            </div>
+            <div class="stepper-row">
+              <button id="btn-b-down" class="step-btn" type="button" aria-label="Decrease y-intercept">−</button>
+              <span class="step-val" id="val-b">0</span>
+              <button id="btn-b-up" class="step-btn" type="button" aria-label="Increase y-intercept">+</button>
+            </div>
+          </div>
+
+          <div class="control-block">
+            <div class="control-row-head">
+              <span>Slope (m = rise/run)</span>
+              <span class="accent" id="m-frac-label">1/1</span>
+            </div>
+            <div class="stepper-row">
+              <span class="slope-sub-label">RISE</span>
+              <button id="btn-rise-down" class="step-btn" type="button" aria-label="Decrease rise">−</button>
+              <span class="step-val" id="val-rise">1</span>
+              <button id="btn-rise-up" class="step-btn" type="button" aria-label="Increase rise">+</button>
+              <button id="btn-sign-flip" class="step-btn sign-btn" type="button" aria-label="Flip slope sign">±</button>
+            </div>
+            <div class="stepper-row">
+              <span class="slope-sub-label">RUN</span>
+              <button id="btn-run-down" class="step-btn" type="button" aria-label="Decrease run">−</button>
+              <span class="step-val" id="val-run">1</span>
+              <button id="btn-run-up" class="step-btn" type="button" aria-label="Increase run">+</button>
+              <button id="btn-zero-slope" class="step-btn sign-btn" type="button" aria-label="Set zero slope">m=0</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="eq-controls">
+          <div class="control-block">
+            <div class="control-row-head">
+              <span>Enter Linear Equation</span>
+              <span class="accent">y = mx + b</span>
+            </div>
+            <input id="eq-input" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. y = 2/3x - 1" aria-label="Enter equation y = mx + b">
+            <div id="eq-parse-msg">Read two relay nodes and type the equation.</div>
+            <div class="chip-row">
+              <button class="chip-btn" type="button" data-insert="y = ">y=</button>
+              <button class="chip-btn" type="button" data-insert="-">−</button>
+              <button class="chip-btn" type="button" data-insert="/">/</button>
+              <button class="chip-btn" type="button" data-insert="x">x</button>
+              <button class="chip-btn" type="button" data-insert=" + ">+</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="fire-btn" type="button">FIRE LASER</button>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-kicker">Orbital Optics Console // Grade 8 Math</div>
+      <h1 class="modal-title">ORBITAL LASER ARRAY</h1>
+      <div class="modal-formula">y = mx + b</div>
+      <p class="modal-desc" id="title-desc">
+        Anchor the laser at the y-intercept (b) and tune the fractional slope (m = rise/run)—or type the exact linear equation—to connect every orbital relay beacon.
+      </p>
+      <button id="start-btn" class="cta-btn" type="button">START ARRAY</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-kicker">Telemetry Offline</div>
+      <h2 class="modal-title">ARRAY DEPLETED</h2>
+      <p class="modal-desc" id="gameover-summary">Recalibrate your slope-intercept alignment and reconnect the orbital network.</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="go-score">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Waves</span>
+          <span class="hud-value" id="go-waves">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Best</span>
+          <span class="hud-value streak" id="go-best">0</span>
+        </div>
+      </div>
+      <button id="retry-btn" class="cta-btn" type="button">REBOOT ARRAY</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

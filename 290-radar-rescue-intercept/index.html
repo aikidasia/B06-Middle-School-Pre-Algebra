@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Radar Rescue Intercept — Systems Intersection Radar</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #040d18;
+      --panel-bg: rgba(5, 18, 32, 0.90);
+      --panel-border: rgba(25, 214, 142, 0.35);
+      --emerald: #19d68e;
+      --emerald-dim: rgba(25, 214, 142, 0.16);
+      --amber: #ffae2b;
+      --amber-dim: rgba(255, 174, 43, 0.16);
+      --cyan: #00e5ff;
+      --cyan-dim: rgba(0, 229, 255, 0.16);
+      --danger: #ff4d5a;
+      --text-main: #e6f7f1;
+      --text-muted: #8ab5a8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #phaser-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #phaser-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---------- Top Status Bar ---------- */
+    #hud-top {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 12;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .hud-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .integrity-bars {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .integrity-bar {
+      width: 12px;
+      height: 14px;
+      border-radius: 3px;
+      background: var(--emerald);
+      box-shadow: 0 0 8px rgba(25, 214, 142, 0.6);
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    .integrity-bar.lost {
+      background: rgba(255, 77, 90, 0.25);
+      box-shadow: none;
+      border: 1px solid rgba(255, 77, 90, 0.4);
+    }
+
+    .btn-icon {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      padding: 8px 12px;
+      min-height: 36px;
+      min-width: 44px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+
+    .btn-icon:hover {
+      border-color: var(--emerald);
+      background: rgba(25, 214, 142, 0.14);
+    }
+
+    .btn-icon:active {
+      transform: scale(0.96);
+    }
+
+    /* ---------- Right / Bottom Tactical Console ---------- */
+    #tactical-console {
+      position: absolute;
+      top: 62px;
+      right: 14px;
+      bottom: 14px;
+      width: clamp(265px, 28vw, 336px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 12;
+      overflow-y: auto;
+    }
+
+    .console-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(4px);
+    }
+
+    #phase-banner {
+      border-left: 4px solid var(--amber);
+      transition: border-color 0.2s;
+    }
+
+    #phase-banner.mode-amber { border-left-color: var(--amber); }
+    #phase-banner.mode-cyan { border-left-color: var(--cyan); }
+    #phase-banner.mode-dispatch { border-left-color: var(--emerald); }
+
+    .phase-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      margin-bottom: 3px;
+    }
+
+    #phase-banner.mode-amber .phase-title { color: var(--amber); }
+    #phase-banner.mode-cyan .phase-title { color: var(--cyan); }
+
+    .phase-sub {
+      font-size: 13px;
+      line-height: 1.3;
+      color: var(--text-main);
+    }
+
+    .vessels-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Vessel Equation Cards */
+    .vessel-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--panel-bg);
+      border: 1.5px solid rgba(138, 181, 168, 0.28);
+      border-radius: 10px;
+      padding: 10px 13px;
+      cursor: pointer;
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .vessel-btn.amber.active {
+      border-color: var(--amber);
+      background: rgba(255, 174, 43, 0.14);
+      box-shadow: 0 0 16px rgba(255, 174, 43, 0.24);
+    }
+
+    .vessel-btn.cyan.active {
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.14);
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.24);
+    }
+
+    .vessel-btn.plotted {
+      border-color: rgba(25, 214, 142, 0.5);
+    }
+
+    .vessel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .vessel-tag {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot.amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .dot.cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+    .vessel-status {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+    }
+
+    .vessel-status.done {
+      background: var(--emerald-dim);
+      color: var(--emerald);
+    }
+
+    .vessel-status.plotting {
+      background: rgba(255, 174, 43, 0.2);
+      color: var(--amber);
+    }
+
+    .vessel-btn.cyan .vessel-status.plotting {
+      background: rgba(0, 229, 255, 0.2);
+      color: var(--cyan);
+    }
+
+    .vessel-eq {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+    }
+
+    .vessel-btn.amber .vessel-eq { color: #ffd480; }
+    .vessel-btn.cyan .vessel-eq { color: #8ff4ff; }
+
+    .vessel-pts {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Special Case Buttons */
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-tactical {
+      background: rgba(11, 32, 49, 0.92);
+      border: 1.5px solid rgba(25, 214, 142, 0.42);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      padding: 10px 8px;
+      min-height: 44px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    .btn-tactical:hover {
+      background: rgba(25, 214, 142, 0.18);
+      border-color: var(--emerald);
+      color: #ffffff;
+    }
+
+    .btn-tactical:active {
+      transform: scale(0.97);
+    }
+
+    .btn-tactical.dispatch-ready {
+      border-color: var(--emerald);
+      box-shadow: 0 0 12px rgba(25, 214, 142, 0.22);
+    }
+
+    .util-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    .btn-util {
+      background: rgba(8, 24, 38, 0.88);
+      border: 1px solid rgba(138, 181, 168, 0.32);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 8px 6px;
+      min-height: 40px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-util:hover {
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+
+    .btn-util.hint-active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-dim);
+    }
+
+    /* Feedback Banner */
+    #feedback-box {
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+      font-weight: 700;
+      background: rgba(5, 20, 32, 0.94);
+      border: 1.5px solid var(--emerald);
+      color: var(--emerald);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    #feedback-box.error {
+      border-color: var(--danger);
+      color: #ff9aa2;
+      background: rgba(45, 10, 18, 0.94);
+    }
+
+    #feedback-box.info {
+      border-color: var(--amber);
+      color: #ffd480;
+    }
+
+    /* ---------- Title Overlay ---------- */
+    #title-overlay, #gameover-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(4, 15, 28, 0.56) 0%, rgba(3, 10, 20, 0.84) 100%);
+      z-index: 20;
+      padding: 18px;
+    }
+
+    .modal-panel {
+      width: min(520px, 94vw);
+      background: rgba(5, 18, 32, 0.93);
+      border: 1.5px solid rgba(25, 214, 142, 0.55);
+      border-radius: 16px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 18px 56px rgba(0, 0, 0, 0.72), 0 0 34px rgba(25, 214, 142, 0.14);
+      backdrop-filter: blur(6px);
+    }
+
+    .badge-kicker {
+      display: inline-block;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      background: var(--emerald-dim);
+      border: 1px solid rgba(25, 214, 142, 0.4);
+      border-radius: 999px;
+      padding: 4px 14px;
+      margin-bottom: 12px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 0 24px rgba(25, 214, 142, 0.42);
+    }
+
+    .game-subtitle {
+      margin: 8px 0 18px;
+      font-size: 15px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .step-chip {
+      background: rgba(8, 28, 44, 0.85);
+      border: 1px solid rgba(138, 181, 168, 0.25);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .step-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .step-num.s1 { color: var(--amber); }
+    .step-num.s2 { color: var(--cyan); }
+    .step-num.s3 { color: var(--emerald); }
+
+    .step-desc {
+      font-size: 12px;
+      color: var(--text-main);
+      line-height: 1.3;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(135deg, #16c47f 0%, #0e9f6e 100%);
+      color: #03140e;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 24px;
+      min-height: 50px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(25, 214, 142, 0.45);
+      transition: transform 0.12s, box-shadow 0.15s, filter 0.15s;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 0 30px rgba(25, 214, 142, 0.65);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .best-record {
+      margin-top: 12px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Summary Stats */
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 18px 0 22px;
+    }
+
+    .stat-card {
+      background: rgba(8, 28, 44, 0.88);
+      border: 1px solid rgba(25, 214, 142, 0.25);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .stat-card .hud-label {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .stat-card .hud-val {
+      font-size: 20px;
+    }
+
+    /* ---------- Compact Landscape Phone (e.g. 844x390) ---------- */
+    @media (max-height: 460px) and (min-width: 560px) {
+      #hud-top {
+        top: 6px;
+        left: 10px;
+        right: 10px;
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      .hud-val { font-size: 13px; }
+      .btn-icon {
+        min-height: 32px;
+        padding: 5px 10px;
+        font-size: 12px;
+      }
+      #tactical-console {
+        top: 44px;
+        right: 10px;
+        bottom: 6px;
+        width: 262px;
+        gap: 5px;
+      }
+      .vessels-wrap {
+        gap: 5px;
+      }
+      .console-card, .vessel-btn {
+        padding: 5px 8px;
+        gap: 2px;
+      }
+      .phase-title {
+        font-size: 11px;
+        margin-bottom: 1px;
+      }
+      .phase-sub { font-size: 11px; line-height: 1.2; }
+      .vessel-tag { font-size: 11px; }
+      .vessel-eq { font-size: 15px; }
+      .vessel-pts { display: none; }
+      .section-label { display: none; }
+      .btn-tactical {
+        min-height: 36px;
+        padding: 5px 4px;
+        font-size: 11px;
+      }
+      .btn-util {
+        min-height: 32px;
+        padding: 4px;
+        font-size: 11px;
+      }
+      #feedback-box {
+        padding: 6px 8px;
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      .modal-panel {
+        padding: 16px 20px;
+      }
+      .steps-grid {
+        margin-bottom: 12px;
+      }
+    }
+
+    /* ---------- Portrait Phone / Narrow Viewport ---------- */
+    @media (max-aspect-ratio: 11/10) {
+      #hud-top {
+        top: 8px;
+        left: 10px;
+        right: 10px;
+        gap: 6px;
+      }
+      .hud-pill {
+        padding: 5px 8px;
+        gap: 5px;
+      }
+      .hud-label { font-size: 10px; }
+      .hud-val { font-size: 14px; }
+      #tactical-console {
+        top: auto;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        width: auto;
+        max-height: 245px;
+        gap: 6px;
+      }
+      .vessels-wrap {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      .console-card, .vessel-btn {
+        padding: 7px 9px;
+      }
+      .vessel-eq { font-size: 15px; }
+      .vessel-pts { display: none; }
+      .steps-grid {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-container"></div>
+
+    <div id="ui-overlay">
+      <!-- Top Status Bar (visible during gameplay) -->
+      <div id="hud-top" class="hidden">
+        <div class="hud-group">
+          <div class="hud-pill">
+            <span class="hud-label">MISSION</span>
+            <span id="hud-mission" class="hud-val">01 / 10</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">SCORE</span>
+            <span id="hud-score" class="hud-val">0</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">STREAK</span>
+            <span id="hud-streak" class="hud-val">0</span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-pill">
+            <span class="hud-label">INTEGRITY</span>
+            <div id="hud-integrity" class="integrity-bars">
+              <span class="integrity-bar"></span>
+              <span class="integrity-bar"></span>
+              <span class="integrity-bar"></span>
+              <span class="integrity-bar"></span>
+            </div>
+          </div>
+          <button id="btn-mute" class="btn-icon interactive" type="button" aria-label="Toggle Audio">SFX ON</button>
+        </div>
+      </div>
+
+      <!-- Tactical Console (right on landscape, bottom on portrait) -->
+      <div id="tactical-console" class="hidden">
+        <div id="phase-banner" class="console-card mode-amber">
+          <div id="phase-title" class="phase-title">STEP 1 • PLOT AMBER TRACK</div>
+          <div id="phase-sub" class="phase-sub">Tap 2 grid points on Alpha's equation.</div>
+        </div>
+
+        <div class="vessels-wrap">
+          <button id="btn-vessel-amber" class="vessel-btn amber active interactive" type="button">
+            <div class="vessel-header">
+              <span class="vessel-tag"><span class="dot amber"></span>ALPHA TRACK</span>
+              <span id="status-amber" class="vessel-status plotting">PLOTTING</span>
+            </div>
+            <div id="eq-amber" class="vessel-eq">y = x + 1</div>
+            <div id="pts-amber" class="vessel-pts">Points: -- , --</div>
+          </button>
+
+          <button id="btn-vessel-cyan" class="vessel-btn cyan interactive" type="button">
+            <div class="vessel-header">
+              <span class="vessel-tag"><span class="dot cyan"></span>BRAVO TRACK</span>
+              <span id="status-cyan" class="vessel-status">PENDING</span>
+            </div>
+            <div id="eq-cyan" class="vessel-eq">y = -x + 5</div>
+            <div id="pts-cyan" class="vessel-pts">Points: -- , --</div>
+          </button>
+        </div>
+
+        <div class="console-card interactive">
+          <div class="section-label">SPECIAL ROUTE FLAGS</div>
+          <div class="action-grid">
+            <button id="btn-no-solution" class="btn-tactical" type="button">NO SOLUTION<br><span style="font-size:10px;opacity:0.75;">Parallel Lines</span></button>
+            <button id="btn-infinite" class="btn-tactical" type="button">INFINITELY MANY<br><span style="font-size:10px;opacity:0.75;">Same Line</span></button>
+          </div>
+        </div>
+
+        <div class="util-row interactive">
+          <button id="btn-hint" class="btn-util" type="button">HINT</button>
+          <button id="btn-undo" class="btn-util" type="button">UNDO</button>
+          <button id="btn-clear" class="btn-util" type="button">CLEAR</button>
+        </div>
+
+        <div id="feedback-box" class="hidden"></div>
+      </div>
+
+      <!-- Title Screen Overlay -->
+      <div id="title-overlay" class="interactive">
+        <div class="modal-panel">
+          <div class="badge-kicker">GRADE 8 MATH • COAST GUARD RADAR</div>
+          <h1 class="game-title">RADAR RESCUE INTERCEPT</h1>
+          <p class="game-subtitle">
+            Plot both supply vessel equations on the coordinate radar and dispatch the rescue helicopter to their exact intersection.
+          </p>
+          <div class="steps-grid">
+            <div class="step-chip">
+              <div class="step-num s1">01 • AMBER</div>
+              <div class="step-desc">Tap 2 points to plot Alpha's linear route.</div>
+            </div>
+            <div class="step-chip">
+              <div class="step-num s2">02 • CYAN</div>
+              <div class="step-desc">Tap 2 points to plot Bravo's linear route.</div>
+            </div>
+            <div class="step-chip">
+              <div class="step-num s3">03 • INTERCEPT</div>
+              <div class="step-desc">Tap the (x, y) intersection — or flag Parallel / Same Line.</div>
+            </div>
+          </div>
+          <button id="btn-start" class="btn-primary" type="button">START MISSION</button>
+          <div id="title-best" class="best-record">BEST SCORE: 0</div>
+        </div>
+      </div>
+
+      <!-- Mission Complete / Game Over Overlay -->
+      <div id="gameover-overlay" class="interactive hidden">
+        <div class="modal-panel">
+          <div id="go-kicker" class="badge-kicker">MISSION DEBRIEF</div>
+          <h2 id="go-title" class="game-title">ALL RESCUES COMPLETE</h2>
+          <p id="go-sub" class="game-subtitle">Outstanding radar navigation, Commander.</p>
+          <div class="summary-stats">
+            <div class="stat-card">
+              <span class="hud-label">FINAL SCORE</span>
+              <span id="go-score" class="hud-val">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="hud-label">BEST SCORE</span>
+              <span id="go-best" class="hud-val">0</span>
+            </div>
+            <div class="stat-card">
+              <span class="hud-label">RESCUES</span>
+              <span id="go-rescues" class="hud-val">0 / 10</span>
+            </div>
+            <div class="stat-card">
+              <span class="hud-label">BEST STREAK</span>
+              <span id="go-streak" class="hud-val">0</span>
+            </div>
+          </div>
+          <button id="btn-replay" class="btn-primary" type="button">PLAY AGAIN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
