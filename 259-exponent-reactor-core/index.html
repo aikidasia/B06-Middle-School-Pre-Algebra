@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Exponent Reactor Core</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070d18;
+      --panel-bg: rgba(9, 18, 34, 0.88);
+      --panel-border: rgba(34, 230, 255, 0.42);
+      --cyan: #22e6ff;
+      --cyan-bright: #9df7ff;
+      --amber: #ffaa1d;
+      --danger: #ff4757;
+      --ok: #2ef2a4;
+      --text-main: #eaf7ff;
+      --text-muted: #8cb2cf;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    /* Top Stack (HUD bar + Directive Banner anchored at top) */
+    .top-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    /* Top Telemetry Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      padding-left: 52px; /* Clear host top-left play menu */
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), inset 0 0 12px rgba(34, 230, 255, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.05;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--cyan-bright);
+      text-shadow: 0 0 10px rgba(34, 230, 255, 0.45);
+    }
+
+    .stat-value.overdrive {
+      color: var(--ok);
+      text-shadow: 0 0 10px rgba(46, 242, 164, 0.55);
+    }
+
+    /* Heat Gauge */
+    .heat-plate {
+      min-width: 190px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+    }
+
+    .heat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .heat-temp {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--cyan-bright);
+    }
+
+    .heat-temp.warm { color: var(--amber); }
+    .heat-temp.critical { color: var(--danger); }
+
+    .heat-track {
+      height: 10px;
+      background: rgba(5, 10, 20, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .heat-fill {
+      height: 100%;
+      width: 20%;
+      background: linear-gradient(90deg, #22e6ff, #ffaa1d 68%, #ff4757);
+      border-radius: 4px;
+      transition: width 0.12s linear;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--cyan-bright);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--cyan);
+      background: rgba(18, 38, 66, 0.95);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Directive Banner (Target / Prime Stream) */
+    .directive-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .directive-card {
+      background: rgba(8, 17, 33, 0.92);
+      border: 1.5px solid var(--cyan);
+      border-radius: 10px;
+      padding: 6px 18px;
+      box-shadow: 0 0 20px rgba(34, 230, 255, 0.22), 0 6px 16px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      max-width: min(92vw, 760px);
+    }
+
+    .directive-card.prime-mode {
+      border-color: #4ef2c8;
+      box-shadow: 0 0 20px rgba(78, 242, 200, 0.22), 0 6px 16px rgba(0, 0, 0, 0.55);
+    }
+
+    .mode-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(34, 230, 255, 0.16);
+      border: 1px solid rgba(34, 230, 255, 0.5);
+      color: var(--cyan-bright);
+      white-space: nowrap;
+    }
+
+    .prime-mode .mode-pill {
+      background: rgba(78, 242, 200, 0.16);
+      border-color: rgba(78, 242, 200, 0.55);
+      color: #9fffe4;
+    }
+
+    .directive-text {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 0 12px rgba(34, 230, 255, 0.5);
+      white-space: nowrap;
+    }
+
+    .directive-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    /* Alert Toast */
+    .feedback-banner {
+      min-height: 28px;
+      padding: 4px 14px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      max-width: min(92vw, 680px);
+    }
+
+    .feedback-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .feedback-banner.ok {
+      background: rgba(16, 62, 46, 0.92);
+      border: 1px solid var(--ok);
+      color: #b7ffdf;
+    }
+
+    .feedback-banner.warn {
+      background: rgba(72, 40, 8, 0.94);
+      border: 1px solid var(--amber);
+      color: #ffe2a8;
+    }
+
+    .feedback-banner.stall {
+      background: rgba(84, 14, 24, 0.95);
+      border: 1.5px solid var(--danger);
+      color: #ffd0d5;
+      box-shadow: 0 0 18px rgba(255, 71, 87, 0.45);
+    }
+
+    /* Bottom Control Console */
+    .control-deck {
+      pointer-events: auto;
+      align-self: center;
+      background: rgba(8, 16, 30, 0.92);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(34, 230, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      max-width: min(96vw, 960px);
+    }
+
+    .dial-unit {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(14, 28, 50, 0.85);
+      border: 1px solid rgba(34, 230, 255, 0.35);
+      border-radius: 10px;
+      padding: 6px 10px;
+    }
+
+    .dial-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 54px;
+    }
+
+    .dial-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .dial-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--cyan-bright);
+      line-height: 1.1;
+    }
+
+    .dial-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1px solid rgba(34, 230, 255, 0.45);
+      background: linear-gradient(180deg, rgba(22, 52, 86, 0.95), rgba(11, 28, 52, 0.95));
+      color: #ffffff;
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.07s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .dial-btn:hover, .dial-btn:focus-visible {
+      border-color: var(--cyan-bright);
+      background: linear-gradient(180deg, rgba(30, 74, 118, 0.98), rgba(14, 42, 74, 0.98));
+      outline: none;
+    }
+
+    .dial-btn:active {
+      transform: scale(0.93);
+    }
+
+    .caret-symbol {
+      font-family: 'Space Mono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--cyan);
+      opacity: 0.85;
+    }
+
+    .live-readout {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      min-width: 195px;
+      padding: 4px 10px;
+      border-left: 1px solid rgba(34, 230, 255, 0.25);
+      border-right: 1px solid rgba(34, 230, 255, 0.25);
+    }
+
+    .readout-eq {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .readout-eq sup {
+      font-size: 11px;
+      color: var(--cyan-bright);
+    }
+
+    .readout-contrast {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--amber);
+      white-space: nowrap;
+    }
+
+    .engage-btn {
+      min-height: 48px;
+      padding: 10px 22px;
+      border-radius: 10px;
+      border: 1.5px solid #7ff8ff;
+      background: linear-gradient(180deg, #17b8d8, #0d6d94);
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(34, 230, 255, 0.38);
+      transition: transform 0.08s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .engage-btn:hover, .engage-btn:focus-visible {
+      filter: brightness(1.12);
+      box-shadow: 0 0 26px rgba(34, 230, 255, 0.65);
+      outline: none;
+    }
+
+    .engage-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Prime Slots */
+    .prime-slots {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .prime-slot {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(14, 30, 52, 0.9);
+      border: 1px solid rgba(78, 242, 200, 0.42);
+      border-radius: 10px;
+      padding: 5px 8px;
+    }
+
+    .prime-base-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1px solid rgba(78, 242, 200, 0.6);
+      background: rgba(12, 48, 56, 0.92);
+      color: #9fffe4;
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .prime-base-btn small {
+      font-size: 9px;
+      font-family: 'Chakra Petch', sans-serif;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .prime-exp-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--cyan-bright);
+      min-width: 24px;
+      text-align: center;
+    }
+
+    /* Fullscreen Modal Overlays (Title & Game Over) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, rgba(9, 22, 42, 0.68), rgba(4, 9, 18, 0.88));
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-overlay.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: rgba(9, 18, 34, 0.94);
+      border: 2px solid var(--cyan);
+      border-radius: 14px;
+      padding: 22px 28px;
+      max-width: 560px;
+      width: 100%;
+      box-shadow: 0 0 40px rgba(34, 230, 255, 0.25), 0 16px 40px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+
+    .modal-card.danger {
+      border-color: var(--danger);
+      box-shadow: 0 0 40px rgba(255, 71, 87, 0.3), 0 16px 40px rgba(0, 0, 0, 0.75);
+    }
+
+    .title-hero {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-align: left;
+    }
+
+    .physicist-avatar {
+      width: 74px;
+      height: 74px;
+      border-radius: 12px;
+      border: 1.5px solid var(--cyan);
+      background: rgba(12, 32, 56, 0.9);
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .modal-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .modal-title {
+      margin: 2px 0 0 0;
+      font-size: clamp(24px, 4vw, 34px);
+      line-height: 1.08;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 0 16px rgba(34, 230, 255, 0.45);
+    }
+
+    .modal-card.danger .modal-title {
+      color: #ff8e99;
+      text-shadow: 0 0 16px rgba(255, 71, 87, 0.55);
+    }
+
+    .howto-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .howto-item {
+      background: rgba(16, 32, 56, 0.8);
+      border: 1px solid rgba(34, 230, 255, 0.28);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--text-main);
+    }
+
+    .howto-item strong {
+      display: block;
+      color: var(--cyan-bright);
+      margin-bottom: 3px;
+      font-size: 13px;
+    }
+
+    .howto-item .mono {
+      display: block;
+      margin-top: 2px;
+      font-family: 'Space Mono', monospace;
+      color: #ffffff;
+    }
+
+    .howto-item .warn-txt {
+      display: block;
+      margin-top: 2px;
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .summary-box {
+      background: rgba(16, 30, 52, 0.85);
+      border: 1px solid rgba(34, 230, 255, 0.3);
+      border-radius: 8px;
+      padding: 10px 8px;
+    }
+
+    .summary-box .stat-value {
+      font-size: 20px;
+    }
+
+    .primary-cta {
+      min-height: 50px;
+      min-width: 210px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 2px solid #9df7ff;
+      background: linear-gradient(180deg, #1cc7e8, #0c749e);
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(34, 230, 255, 0.5);
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover, .primary-cta:focus-visible {
+      filter: brightness(1.12);
+      outline: none;
+    }
+
+    .primary-cta:active {
+      transform: scale(0.96);
+    }
+
+    .best-line {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Compact Phone Landscape (e.g. 844x390) */
+    @media (max-height: 500px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .hud-plate {
+        padding: 4px 9px;
+        gap: 8px;
+      }
+      .stat-label { font-size: 9px; }
+      .stat-value { font-size: 14px; }
+      .heat-plate { min-width: 140px; }
+      .directive-card {
+        padding: 4px 12px;
+        gap: 10px;
+      }
+      .directive-text { font-size: 15px; }
+      .directive-sub { font-size: 11px; }
+      .feedback-banner {
+        min-height: 22px;
+        padding: 2px 10px;
+        font-size: 12px;
+      }
+      .control-deck {
+        padding: 6px 10px;
+        gap: 8px;
+      }
+      .dial-unit { padding: 4px 7px; gap: 5px; }
+      .dial-value { font-size: 18px; }
+      .live-readout { min-width: 155px; padding: 2px 8px; }
+      .readout-eq { font-size: 14px; }
+      .readout-contrast { font-size: 11px; }
+      .engage-btn { min-height: 44px; padding: 6px 14px; font-size: 14px; }
+      .modal-card { padding: 14px 18px; gap: 8px; }
+      .physicist-avatar { width: 52px; height: 52px; }
+      .howto-item { padding: 6px 8px; font-size: 12px; }
+      .primary-cta { min-height: 44px; padding: 8px 20px; font-size: 15px; }
+    }
+
+    @media (max-width: 860px) {
+      .heat-plate { min-width: 145px; }
+      .live-readout { min-width: 160px; }
+      .control-deck { gap: 8px; padding: 8px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <div class="top-stack">
+      <!-- Top HUD -->
+      <div class="top-bar">
+        <div class="hud-group">
+          <div class="hud-plate">
+            <div class="stat-block">
+              <span class="stat-label">Score</span>
+              <span class="stat-value" id="hud-score">0</span>
+            </div>
+            <div class="stat-block">
+              <span class="stat-label">Stage</span>
+              <span class="stat-value" id="hud-stage">1</span>
+            </div>
+            <div class="stat-block">
+              <span class="stat-label">Overdrive</span>
+              <span class="stat-value overdrive" id="hud-overdrive">×1</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-plate heat-plate">
+            <div class="heat-header">
+              <span>CORE TEMP</span>
+              <span class="heat-temp" id="hud-heat-text">20%</span>
+            </div>
+            <div class="heat-track">
+              <div class="heat-fill" id="hud-heat-fill"></div>
+            </div>
+          </div>
+          <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle Audio">SFX ON</button>
+        </div>
+      </div>
+
+      <!-- Directive & Feedback -->
+      <div class="directive-wrap">
+        <div class="directive-card" id="directive-card">
+          <span class="mode-pill" id="mode-pill">EXPONENT CHAMBER</span>
+          <span class="directive-text" id="directive-text">TARGET: 16 MW</span>
+          <span class="directive-sub" id="directive-sub">Dial Base ^ Exponent</span>
+        </div>
+        <div class="feedback-banner" id="feedback-banner"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Control Deck -->
+    <div class="control-deck" id="control-deck">
+      <!-- Exponent Mode Controls -->
+      <div id="exponent-controls" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;">
+        <div class="dial-unit">
+          <button class="dial-btn" id="btn-base-dec" type="button" aria-label="Decrease Base">−</button>
+          <div class="dial-meta">
+            <span class="dial-label">Base</span>
+            <span class="dial-value" id="val-base">2</span>
+          </div>
+          <button class="dial-btn" id="btn-base-inc" type="button" aria-label="Increase Base">+</button>
+        </div>
+
+        <span class="caret-symbol">^</span>
+
+        <div class="dial-unit">
+          <button class="dial-btn" id="btn-exp-dec" type="button" aria-label="Decrease Exponent">−</button>
+          <div class="dial-meta">
+            <span class="dial-label">Exp</span>
+            <span class="dial-value" id="val-exp">3</span>
+          </div>
+          <button class="dial-btn" id="btn-exp-inc" type="button" aria-label="Increase Exponent">+</button>
+        </div>
+
+        <div class="live-readout">
+          <div class="readout-eq" id="readout-eq">2<sup>3</sup> = 8</div>
+          <div class="readout-contrast" id="readout-contrast">vs. 2 × 3 = 6</div>
+        </div>
+      </div>
+
+      <!-- Prime Compression Mode Controls -->
+      <div id="prime-controls" class="prime-slots hidden"></div>
+
+      <button class="engage-btn" id="btn-engage" type="button">ENGAGE PULSE</button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="modal-overlay" id="title-overlay">
+    <div class="modal-card">
+      <div class="title-hero">
+        <img class="physicist-avatar" src="assets/sprites/physicist_portrait.png" alt="Reactor Physicist">
+        <div>
+          <div class="modal-kicker">Power-Multiplier Chamber • Grade 6</div>
+          <h1 class="modal-title">EXPONENT REACTOR CORE</h1>
+        </div>
+      </div>
+
+      <div class="howto-grid">
+        <div class="howto-item">
+          <strong>1. Exponent Lenses</strong>
+          Dial Base &amp; Exponent to match target output.
+          <span class="mono">2⁴ = 2×2×2×2 = 16</span>
+          <span class="warn-txt">Don't multiply 2×4 = 8!</span>
+        </div>
+        <div class="howto-item">
+          <strong>2. Prime Compression</strong>
+          Pack prime streams into powers:
+          <span class="mono">2×2×3×3×3 → 2² × 3³</span>
+          Clear fast to cool the core!
+        </div>
+      </div>
+
+      <div class="best-line" id="title-best">BEST SCORE: 0</div>
+      <button class="primary-cta" id="btn-start" type="button">IGNITE CORE</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="modal-overlay hidden" id="gameover-overlay">
+    <div class="modal-card danger">
+      <div class="modal-kicker" style="color:#ff8e99;">THERMAL SHUTDOWN</div>
+      <h2 class="modal-title">REACTOR OVERHEAT</h2>
+      <div class="summary-stats">
+        <div class="summary-box">
+          <div class="stat-label">Score</div>
+          <div class="stat-value" id="go-score">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-label">Cleared</div>
+          <div class="stat-value" id="go-cleared">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-label">Best</div>
+          <div class="stat-value overdrive" id="go-best">0</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-restart" type="button">RESTART CORE</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Zero-Pair Submarine</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #041322;
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+      color: #e6fbff;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(4, 24, 44, 0.58), rgba(2, 11, 24, 0.84));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      pointer-events: auto;
+      opacity: 1;
+      transition: opacity 0.22s ease;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .panel {
+      width: min(560px, 92vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(8, 34, 58, 0.94), rgba(4, 18, 34, 0.96));
+      border: 2px solid rgba(56, 232, 255, 0.55);
+      border-radius: 16px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), inset 0 0 24px rgba(56, 232, 255, 0.14);
+      padding: clamp(18px, 3vw, 28px);
+      text-align: center;
+      color: #e6fbff;
+    }
+
+    .badge-pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.6);
+      color: #6ee7b7;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .title-heading {
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      text-shadow: 0 0 20px rgba(56, 232, 255, 0.55), 0 3px 6px rgba(0, 0, 0, 0.7);
+      margin-bottom: 8px;
+    }
+
+    .title-sub {
+      font-size: clamp(14px, 2vw, 16px);
+      line-height: 1.45;
+      color: #a7d8eb;
+      margin-bottom: 18px;
+    }
+
+    .best-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px;
+      border-radius: 10px;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      margin-bottom: 18px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .btn {
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: clamp(15px, 2.2vw, 18px);
+      letter-spacing: 0.04em;
+      padding: 12px 26px;
+      min-height: 46px;
+      min-width: 140px;
+      border-radius: 12px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #22d3ee, #0891b2);
+      color: #031522;
+      border-color: #a5f3fc;
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.45);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(180deg, #67e8f9, #06b6d4);
+    }
+
+    .btn-secondary {
+      background: rgba(15, 48, 78, 0.85);
+      color: #d8f3ff;
+      border-color: rgba(56, 232, 255, 0.45);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(22, 68, 108, 0.92);
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      text-align: left;
+      margin: 14px 0 18px;
+    }
+
+    .guide-card {
+      background: rgba(6, 26, 46, 0.82);
+      border: 1px solid rgba(56, 232, 255, 0.28);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .guide-card h3 {
+      font-size: 14px;
+      color: #67e8f9;
+      margin-bottom: 4px;
+      letter-spacing: 0.03em;
+    }
+
+    .guide-card p {
+      font-size: 13px;
+      line-height: 1.38;
+      color: #c6e4f2;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 18px;
+    }
+
+    .stat-box {
+      background: rgba(6, 26, 46, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #7dd3fc;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .stat-value {
+      font-family: 'Space Mono', monospace;
+      font-size: clamp(18px, 3vw, 24px);
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    .controls-hint {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #88bdd4;
+      line-height: 1.4;
+    }
+
+    /* Compact in-game corner buttons (top-right mute/help, bottom-right Sonar button) */
+    #hud-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    #hud-controls.hidden {
+      display: none;
+    }
+
+    .top-right-bar {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      border: 1.5px solid rgba(56, 232, 255, 0.5);
+      background: rgba(5, 24, 44, 0.82);
+      color: #e0f9ff;
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .sonar-fab {
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 2.5px solid #67e8f9;
+      background: radial-gradient(circle at 35% 30%, rgba(34, 211, 238, 0.42), rgba(5, 32, 56, 0.92));
+      color: #ecfeff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      line-height: 1.1;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.45), 0 6px 16px rgba(0, 0, 0, 0.55);
+      transition: transform 0.1s ease, opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .sonar-fab:active {
+      transform: scale(0.93);
+    }
+
+    .sonar-fab.cooling {
+      border-color: rgba(148, 163, 184, 0.45);
+      opacity: 0.65;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .sonar-fab .sonar-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #a5f3fc;
+      margin-top: 2px;
+    }
+
+    @media (max-height: 450px) {
+      .panel {
+        padding: 14px 18px;
+      }
+      .title-heading {
+        font-size: 26px;
+      }
+      .title-sub {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .sonar-fab {
+        width: 64px;
+        height: 64px;
+        font-size: 11px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="hud-controls" class="hidden">
+    <div class="top-right-bar">
+      <button id="btn-mute" class="icon-btn" title="Toggle Audio" aria-label="Toggle Audio">SFX</button>
+      <button id="btn-help-hud" class="icon-btn" title="How to Play" aria-label="How to Play">?</button>
+    </div>
+    <button id="btn-sonar" class="sonar-fab" aria-label="Sonar Ping Boost">
+      <span>SONAR</span>
+      <span id="sonar-sub" class="sonar-sub">READY</span>
+    </button>
+  </div>
+
+  <div id="ui-overlay">
+    <!-- Title Screen -->
+    <div id="modal-title" class="modal-backdrop">
+      <div class="panel">
+        <div class="badge-pill">Grade 6 Math • Integers &amp; Absolute Value</div>
+        <h1 class="title-heading">ZERO-PAIR SUBMARINE</h1>
+        <p class="title-sub">
+          Pilot your research sub above and below <strong>0m Sea Level</strong>. Match opposite-elevation waypoints, decode absolute-value sonar gates, and dodge thermal plumes!
+        </p>
+        <div id="title-best" class="best-row">BEST EXPEDITION: 0 PTS</div>
+        <div class="btn-row">
+          <button id="btn-start" class="btn btn-primary" disabled>LOADING...</button>
+          <button id="btn-howto" class="btn btn-secondary">HOW TO PLAY</button>
+        </div>
+        <p id="title-controls-hint" class="controls-hint">
+          W/S or ↑/↓ Buoyancy • A/D Speed • SPACE Sonar Ping
+        </p>
+      </div>
+    </div>
+
+    <!-- How To Play Modal -->
+    <div id="modal-howto" class="modal-backdrop hidden">
+      <div class="panel">
+        <div class="badge-pill">Expedition Field Guide</div>
+        <h2 class="title-heading" style="font-size: clamp(22px, 3.6vw, 30px);">HOW TO PILOT</h2>
+        <div class="guide-grid">
+          <div class="guide-card">
+            <h3>0m Sea Level Scale</h3>
+            <p>Elevations above water are positive (<strong>+1m to +30m</strong>). Depths underwater are negative (<strong>−1m to −30m</strong>).</p>
+          </div>
+          <div class="guide-card">
+            <h3>Zero-Pair Waypoints</h3>
+            <p>Survey a beacon, then fly to its <strong>opposite</strong> equidistant from 0m (e.g., <strong>+14m</strong> ↔ <strong>−14m</strong>) for a Zero-Pair bonus &amp; Sonar charge.</p>
+          </div>
+          <div class="guide-card">
+            <h3>Absolute-Value Sonar</h3>
+            <p><strong>|depth|</strong> is distance from 0m. Remember: <strong>−22m</strong> is farther from 0m than <strong>+15m</strong>! Pick the matching canyon gate.</p>
+          </div>
+          <div class="guide-card">
+            <h3>Sonar Ping &amp; Hull Shield</h3>
+            <p>Fire <strong>Sonar Ping</strong> to blast canyon boulders and decloak hidden relics. Your <strong>Reinforced Hull</strong> absorbs 1 collision!</p>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-howto-close" class="btn btn-primary">GOT IT</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over / Expedition Complete Modal -->
+    <div id="modal-end" class="modal-backdrop hidden">
+      <div class="panel">
+        <div id="end-badge" class="badge-pill">Expedition Report</div>
+        <h2 id="end-heading" class="title-heading">EXPEDITION COMPLETE</h2>
+        <p id="end-subtitle" class="title-sub">All ocean sectors surveyed with precision.</p>
+        <div class="summary-stats">
+          <div class="stat-box">
+            <div class="stat-label">Score</div>
+            <div id="stat-score" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Best Streak</div>
+            <div id="stat-streak" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Missions</div>
+            <div id="stat-missions" class="stat-value">0/10</div>
+          </div>
+        </div>
+        <div id="end-best" class="best-row">HIGH SCORE: 0 PTS</div>
+        <div class="btn-row">
+          <button id="btn-restart" class="btn btn-primary">DIVE AGAIN</button>
+          <button id="btn-menu" class="btn btn-secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

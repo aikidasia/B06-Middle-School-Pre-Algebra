@@ -1,0 +1,595 @@
+import { LoomOrder, TapestryMotif, TapestryPalette, TileKind, TileSpec } from './types';
+
+function makeTiles(specs: Array<[string, TileKind]>): TileSpec[] {
+  return specs.map(([val, kind], idx) => ({
+    id: `t_${idx}_${val}`,
+    label: val,
+    value: val,
+    kind,
+  }));
+}
+
+const PALETTES: TapestryPalette[] = [
+  { primary: '#a83c2b', secondary: '#e4b34c', accent: '#28456c', trim: '#f4d98c' },
+  { primary: '#26466d', secondary: '#d99e3b', accent: '#9e3e2f', trim: '#f2d894' },
+  { primary: '#2d634a', secondary: '#e3b554', accent: '#8f3b2e', trim: '#f0dc9e' },
+  { primary: '#7a3548', secondary: '#e2b963', accent: '#2e5c55', trim: '#f5df9c' },
+  { primary: '#3d4c7a', secondary: '#d97a41', accent: '#e8c468', trim: '#f7e1a0' },
+  { primary: '#8c4e27', secondary: '#356657', accent: '#e3b349', trim: '#f4d78b' },
+];
+
+const MOTIFS: TapestryMotif[] = [
+  'diamond',
+  'chevron',
+  'medallion',
+  'lattice',
+  'stripes',
+  'star',
+];
+
+export const CURATED_ORDERS: LoomOrder[] = [
+  {
+    id: 1,
+    customer: 'Guildmaster Clara',
+    title: 'Crimson Runner',
+    phrase: '3 more than twice the width w',
+    variable: 'w',
+    varValue: 4,
+    canonicalExpr: '2 × w + 3',
+    expectedFn: (w) => 2 * w + 3,
+    targetValue: 11,
+    tiles: makeTiles([
+      ['w', 'var'],
+      ['2', 'num'],
+      ['3', 'num'],
+      ['+', 'op'],
+      ['-', 'op'],
+      ['×', 'op'],
+    ]),
+    hint: '"Twice the width w" is 2 × w. "3 more than" means add 3.',
+    palette: PALETTES[0],
+    motif: 'diamond',
+    rewardCoins: 40,
+    threadCost: 10,
+  },
+  {
+    id: 2,
+    customer: 'Navigator Owen',
+    title: 'Indigo Banner',
+    phrase: '5 less than the length L',
+    variable: 'L',
+    varValue: 12,
+    canonicalExpr: 'L - 5',
+    expectedFn: (L) => L - 5,
+    targetValue: 7,
+    tiles: makeTiles([
+      ['L', 'var'],
+      ['5', 'num'],
+      ['+', 'op'],
+      ['-', 'op'],
+      ['×', 'op'],
+    ]),
+    invertedTrapFn: (L) => 5 - L,
+    trapHint:
+      'Watch subtraction order! "5 less than L" starts with L and subtracts 5: L - 5 (not 5 - L).',
+    hint: 'Start with the length L, then take away 5.',
+    palette: PALETTES[1],
+    motif: 'chevron',
+    rewardCoins: 45,
+    threadCost: 10,
+  },
+  {
+    id: 3,
+    customer: 'Botanist Mina',
+    title: 'Sage Sash',
+    phrase: '10 minus 3 times y',
+    variable: 'y',
+    varValue: 2,
+    canonicalExpr: '10 - 3 × y',
+    expectedFn: (y) => 10 - 3 * y,
+    targetValue: 4,
+    tiles: makeTiles([
+      ['y', 'var'],
+      ['10', 'num'],
+      ['3', 'num'],
+      ['+', 'op'],
+      ['-', 'op'],
+      ['×', 'op'],
+    ]),
+    invertedTrapFn: (y) => 3 * y - 10,
+    trapHint: '"10 minus 3 times y" keeps the order: start at 10, then subtract 3 × y.',
+    hint: 'Write 10 first, then subtract the product 3 × y.',
+    palette: PALETTES[2],
+    motif: 'stripes',
+    rewardCoins: 50,
+    threadCost: 12,
+  },
+  {
+    id: 4,
+    customer: 'Clockmaker Hugo',
+    title: 'Ochre Medallion',
+    phrase: 'twice the sum of x and 4',
+    variable: 'x',
+    varValue: 5,
+    canonicalExpr: '2 × ( x + 4 )',
+    expectedFn: (x) => 2 * (x + 4),
+    targetValue: 18,
+    tiles: makeTiles([
+      ['x', 'var'],
+      ['2', 'num'],
+      ['4', 'num'],
+      ['+', 'op'],
+      ['×', 'op'],
+      ['(', 'paren'],
+      [')', 'paren'],
+    ]),
+    invertedTrapFn: (x) => 2 * x + 4,
+    trapHint:
+      'Use parentheses! "Twice the sum of x and 4" multiplies the whole sum: 2 × ( x + 4 ).',
+    hint: 'Group ( x + 4 ) inside parentheses so the entire sum is multiplied by 2.',
+    palette: PALETTES[3],
+    motif: 'medallion',
+    rewardCoins: 55,
+    threadCost: 12,
+  },
+  {
+    id: 5,
+    customer: 'Archivist Petra',
+    title: 'Starlight Curtain',
+    phrase: 'half of height h plus 6',
+    variable: 'h',
+    varValue: 8,
+    canonicalExpr: 'h ÷ 2 + 6',
+    expectedFn: (h) => h / 2 + 6,
+    targetValue: 10,
+    tiles: makeTiles([
+      ['h', 'var'],
+      ['2', 'num'],
+      ['6', 'num'],
+      ['+', 'op'],
+      ['÷', 'op'],
+      ['×', 'op'],
+    ]),
+    invertedTrapFn: (h) => 2 / h + 6,
+    trapHint: '"Half of h" means divide h by 2 (h ÷ 2), not 2 ÷ h.',
+    hint: 'Divide height h by 2, then add 6.',
+    palette: PALETTES[4],
+    motif: 'star',
+    rewardCoins: 55,
+    threadCost: 12,
+  },
+  {
+    id: 6,
+    customer: 'Tailor Bram',
+    title: 'Amber Tapestry',
+    phrase: '4 times the band b, decreased by 7',
+    variable: 'b',
+    varValue: 5,
+    canonicalExpr: '4 × b - 7',
+    expectedFn: (b) => 4 * b - 7,
+    targetValue: 13,
+    tiles: makeTiles([
+      ['b', 'var'],
+      ['4', 'num'],
+      ['7', 'num'],
+      ['+', 'op'],
+      ['-', 'op'],
+      ['×', 'op'],
+    ]),
+    invertedTrapFn: (b) => 7 - 4 * b,
+    trapHint: '"Decreased by 7" subtracts 7 from 4 × b.',
+    hint: 'Multiply 4 and b first, then subtract 7.',
+    palette: PALETTES[5],
+    motif: 'lattice',
+    rewardCoins: 60,
+    threadCost: 14,
+  },
+  {
+    id: 7,
+    customer: 'Captain Rhea',
+    title: 'Harbor Pennant',
+    phrase: '8 subtracted from 3 times n',
+    variable: 'n',
+    varValue: 6,
+    canonicalExpr: '3 × n - 8',
+    expectedFn: (n) => 3 * n - 8,
+    targetValue: 10,
+    tiles: makeTiles([
+      ['n', 'var'],
+      ['3', 'num'],
+      ['8', 'num'],
+      ['-', 'op'],
+      ['+', 'op'],
+      ['×', 'op'],
+    ]),
+    invertedTrapFn: (n) => 8 - 3 * n,
+    trapHint:
+      '"8 subtracted from 3 times n" reverses the word order: start with 3 × n, then subtract 8!',
+    hint: 'Whatever comes after "from" goes first: 3 × n - 8.',
+    palette: PALETTES[1],
+    motif: 'diamond',
+    rewardCoins: 65,
+    threadCost: 14,
+  },
+  {
+    id: 8,
+    customer: 'Apothecary Lin',
+    title: 'Herbarium Cloth',
+    phrase: 'the quotient of p and 3, plus 9',
+    variable: 'p',
+    varValue: 15,
+    canonicalExpr: 'p ÷ 3 + 9',
+    expectedFn: (p) => p / 3 + 9,
+    targetValue: 14,
+    tiles: makeTiles([
+      ['p', 'var'],
+      ['3', 'num'],
+      ['9', 'num'],
+      ['+', 'op'],
+      ['÷', 'op'],
+      ['-', 'op'],
+    ]),
+    invertedTrapFn: (p) => 3 / p + 9,
+    trapHint: '"The quotient of p and 3" divides the first number by the second: p ÷ 3.',
+    hint: 'Quotient means division in order: p ÷ 3, then add 9.',
+    palette: PALETTES[2],
+    motif: 'medallion',
+    rewardCoins: 65,
+    threadCost: 14,
+  },
+  {
+    id: 9,
+    customer: 'Mason Dario',
+    title: 'Terracotta Throw',
+    phrase: '3 times the difference of t and 2',
+    variable: 't',
+    varValue: 9,
+    canonicalExpr: '3 × ( t - 2 )',
+    expectedFn: (t) => 3 * (t - 2),
+    targetValue: 21,
+    tiles: makeTiles([
+      ['t', 'var'],
+      ['3', 'num'],
+      ['2', 'num'],
+      ['-', 'op'],
+      ['×', 'op'],
+      ['(', 'paren'],
+      [')', 'paren'],
+    ]),
+    invertedTrapFn: (t) => 3 * t - 2,
+    trapHint:
+      'Wrap the difference in parentheses so 3 multiplies the entire result: 3 × ( t - 2 ).',
+    hint: 'Find the difference ( t - 2 ) first inside parentheses, then multiply by 3.',
+    palette: PALETTES[0],
+    motif: 'chevron',
+    rewardCoins: 70,
+    threadCost: 15,
+  },
+  {
+    id: 10,
+    customer: 'Lanternist Vera',
+    title: 'Twilight Drape',
+    phrase: '20 reduced by 4 times r',
+    variable: 'r',
+    varValue: 3,
+    canonicalExpr: '20 - 4 × r',
+    expectedFn: (r) => 20 - 4 * r,
+    targetValue: 8,
+    tiles: makeTiles([
+      ['r', 'var'],
+      ['20', 'num'],
+      ['4', 'num'],
+      ['-', 'op'],
+      ['+', 'op'],
+      ['×', 'op'],
+    ]),
+    invertedTrapFn: (r) => 4 * r - 20,
+    trapHint: '"20 reduced by 4 times r" starts at 20 and subtracts 4 × r.',
+    hint: 'Start with 20, then subtract 4 × r.',
+    palette: PALETTES[4],
+    motif: 'star',
+    rewardCoins: 70,
+    threadCost: 15,
+  },
+  {
+    id: 11,
+    customer: 'Baker Otto',
+    title: 'Harvest Tablecloth',
+    phrase: 'the sum of 5 times m and 12',
+    variable: 'm',
+    varValue: 4,
+    canonicalExpr: '5 × m + 12',
+    expectedFn: (m) => 5 * m + 12,
+    targetValue: 32,
+    tiles: makeTiles([
+      ['m', 'var'],
+      ['5', 'num'],
+      ['12', 'num'],
+      ['+', 'op'],
+      ['×', 'op'],
+      ['-', 'op'],
+    ]),
+    hint: 'Multiply 5 by m, then add 12.',
+    palette: PALETTES[5],
+    motif: 'lattice',
+    rewardCoins: 75,
+    threadCost: 15,
+  },
+  {
+    id: 12,
+    customer: 'Stargazer Cora',
+    title: 'Celestial Weaver',
+    phrase: 'the quantity s plus 6, divided by 2',
+    variable: 's',
+    varValue: 10,
+    canonicalExpr: '( s + 6 ) ÷ 2',
+    expectedFn: (s) => (s + 6) / 2,
+    targetValue: 8,
+    tiles: makeTiles([
+      ['s', 'var'],
+      ['6', 'num'],
+      ['2', 'num'],
+      ['+', 'op'],
+      ['÷', 'op'],
+      ['(', 'paren'],
+      [')', 'paren'],
+    ]),
+    invertedTrapFn: (s) => s + 6 / 2,
+    trapHint:
+      '"The quantity s plus 6" needs parentheses so the entire sum is divided by 2: ( s + 6 ) ÷ 2.',
+    hint: 'Put ( s + 6 ) in parentheses, then divide by 2.',
+    palette: PALETTES[3],
+    motif: 'medallion',
+    rewardCoins: 80,
+    threadCost: 16,
+  },
+  {
+    id: 13,
+    customer: 'Violinist Theo',
+    title: 'Velvet Mantle',
+    phrase: '9 more than a third of k',
+    variable: 'k',
+    varValue: 18,
+    canonicalExpr: 'k ÷ 3 + 9',
+    expectedFn: (k) => k / 3 + 9,
+    targetValue: 15,
+    tiles: makeTiles([
+      ['k', 'var'],
+      ['3', 'num'],
+      ['9', 'num'],
+      ['+', 'op'],
+      ['÷', 'op'],
+      ['×', 'op'],
+    ]),
+    invertedTrapFn: (k) => 3 * k + 9,
+    trapHint: '"A third of k" means k ÷ 3, not 3 × k.',
+    hint: 'Divide k by 3 for a third of k, then add 9.',
+    palette: PALETTES[0],
+    motif: 'stripes',
+    rewardCoins: 85,
+    threadCost: 16,
+  },
+  {
+    id: 14,
+    customer: 'Master Guild Council',
+    title: 'Grand Royal Tapestry',
+    phrase: '4 times the sum of d and 3, minus 5',
+    variable: 'd',
+    varValue: 4,
+    canonicalExpr: '4 × ( d + 3 ) - 5',
+    expectedFn: (d) => 4 * (d + 3) - 5,
+    targetValue: 23,
+    tiles: makeTiles([
+      ['d', 'var'],
+      ['4', 'num'],
+      ['3', 'num'],
+      ['5', 'num'],
+      ['+', 'op'],
+      ['-', 'op'],
+      ['×', 'op'],
+      ['(', 'paren'],
+      [')', 'paren'],
+    ]),
+    invertedTrapFn: (d) => 4 * d + 3 - 5,
+    trapHint:
+      'Use parentheses around ( d + 3 ) so 4 multiplies the whole sum before subtracting 5.',
+    hint: 'First group ( d + 3 ), multiply by 4, then subtract 5.',
+    palette: PALETTES[1],
+    motif: 'star',
+    rewardCoins: 100,
+    threadCost: 18,
+  },
+];
+
+const ENDLESS_CUSTOMERS = [
+  'Merchant Nadia',
+  'Weaver Tomas',
+  'Scholar Evelyn',
+  'Cartographer Leo',
+  'Painter Sabine',
+  'Jeweler Malik',
+];
+
+const ENDLESS_TITLES = [
+  'Gilded Runner',
+  'Solstice Banner',
+  'Loomwright Shawl',
+  'Saffron Crest',
+  'Indigo Mantle',
+  'Emerald Lattice',
+];
+
+const ENDLESS_VARS = ['w', 'x', 'y', 'n', 'h', 'p', 'k'];
+
+export function generateEndlessOrder(index: number): LoomOrder {
+  const seed = index * 37 + 13;
+  const pick = <T,>(arr: T[], offset = 0): T => arr[(seed + offset) % arr.length];
+  const v = pick(ENDLESS_VARS, 1);
+  const template = index % 5;
+  const palette = pick(PALETTES, 2);
+  const motif = pick(MOTIFS, 3);
+  const customer = pick(ENDLESS_CUSTOMERS, 4);
+  const title = pick(ENDLESS_TITLES, 5);
+
+  if (template === 0) {
+    const a = 2 + (index % 4);
+    const b = 3 + ((index * 3) % 7);
+    const val = 2 + (index % 6);
+    return {
+      id: index + 1,
+      customer,
+      title,
+      phrase: `${b} more than ${a} times ${v}`,
+      variable: v,
+      varValue: val,
+      canonicalExpr: `${a} × ${v} + ${b}`,
+      expectedFn: (x) => a * x + b,
+      targetValue: a * val + b,
+      tiles: makeTiles([
+        [v, 'var'],
+        [String(a), 'num'],
+        [String(b), 'num'],
+        ['+', 'op'],
+        ['-', 'op'],
+        ['×', 'op'],
+      ]),
+      hint: `Multiply ${a} by ${v}, then add ${b}.`,
+      palette,
+      motif,
+      rewardCoins: 75,
+      threadCost: 15,
+    };
+  }
+
+  if (template === 1) {
+    const a = 2 + (index % 3);
+    const b = 4 + ((index * 2) % 6);
+    const val = 4 + (index % 5);
+    return {
+      id: index + 1,
+      customer,
+      title,
+      phrase: `${b} less than ${a} times ${v}`,
+      variable: v,
+      varValue: val,
+      canonicalExpr: `${a} × ${v} - ${b}`,
+      expectedFn: (x) => a * x - b,
+      targetValue: a * val - b,
+      tiles: makeTiles([
+        [v, 'var'],
+        [String(a), 'num'],
+        [String(b), 'num'],
+        ['-', 'op'],
+        ['+', 'op'],
+        ['×', 'op'],
+      ]),
+      invertedTrapFn: (x) => b - a * x,
+      trapHint: `"${b} less than ${a} times ${v}" subtracts ${b} from ${a} × ${v}.`,
+      hint: `Start with ${a} × ${v}, then subtract ${b}.`,
+      palette,
+      motif,
+      rewardCoins: 80,
+      threadCost: 15,
+    };
+  }
+
+  if (template === 2) {
+    const a = 2 + (index % 3);
+    const b = 2 + (index % 5);
+    const val = 3 + (index % 6);
+    return {
+      id: index + 1,
+      customer,
+      title,
+      phrase: `${a} times the sum of ${v} and ${b}`,
+      variable: v,
+      varValue: val,
+      canonicalExpr: `${a} × ( ${v} + ${b} )`,
+      expectedFn: (x) => a * (x + b),
+      targetValue: a * (val + b),
+      tiles: makeTiles([
+        [v, 'var'],
+        [String(a), 'num'],
+        [String(b), 'num'],
+        ['+', 'op'],
+        ['×', 'op'],
+        ['(', 'paren'],
+        [')', 'paren'],
+      ]),
+      invertedTrapFn: (x) => a * x + b,
+      trapHint: `Group ( ${v} + ${b} ) in parentheses before multiplying by ${a}.`,
+      hint: `Use parentheses around ${v} + ${b}, then multiply by ${a}.`,
+      palette,
+      motif,
+      rewardCoins: 85,
+      threadCost: 16,
+    };
+  }
+
+  if (template === 3) {
+    const d = 2 + (index % 3);
+    const b = 3 + (index % 7);
+    const val = d * (2 + (index % 5));
+    return {
+      id: index + 1,
+      customer,
+      title,
+      phrase: `the quotient of ${v} and ${d}, plus ${b}`,
+      variable: v,
+      varValue: val,
+      canonicalExpr: `${v} ÷ ${d} + ${b}`,
+      expectedFn: (x) => x / d + b,
+      targetValue: val / d + b,
+      tiles: makeTiles([
+        [v, 'var'],
+        [String(d), 'num'],
+        [String(b), 'num'],
+        ['+', 'op'],
+        ['÷', 'op'],
+        ['×', 'op'],
+      ]),
+      hint: `Divide ${v} by ${d}, then add ${b}.`,
+      palette,
+      motif,
+      rewardCoins: 85,
+      threadCost: 16,
+    };
+  }
+
+  const start = 24 + (index % 4) * 4;
+  const a = 2 + (index % 3);
+  const val = 2 + (index % 4);
+  return {
+    id: index + 1,
+    customer,
+    title,
+    phrase: `${start} minus ${a} times ${v}`,
+    variable: v,
+    varValue: val,
+    canonicalExpr: `${start} - ${a} × ${v}`,
+    expectedFn: (x) => start - a * x,
+    targetValue: start - a * val,
+    tiles: makeTiles([
+      [v, 'var'],
+      [String(start), 'num'],
+      [String(a), 'num'],
+      ['-', 'op'],
+      ['+', 'op'],
+      ['×', 'op'],
+    ]),
+    invertedTrapFn: (x) => a * x - start,
+    trapHint: `Keep the order: start with ${start} and subtract ${a} × ${v}.`,
+    hint: `Start at ${start}, then subtract ${a} × ${v}.`,
+    palette,
+    motif,
+    rewardCoins: 80,
+    threadCost: 15,
+  };
+}
+
+export function getOrderAt(index: number): LoomOrder {
+  if (index < CURATED_ORDERS.length) {
+    return CURATED_ORDERS[index];
+  }
+  return generateEndlessOrder(index);
+}

@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Tape Diagram Telegraph</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-navy: #0e2034;
+      --panel-bg: rgba(12, 27, 45, 0.9);
+      --panel-border: #c99646;
+      --panel-border-dim: rgba(201, 150, 70, 0.45);
+      --amber: #f2a83b;
+      --amber-bright: #ffd07a;
+      --amber-dark: #7d4e12;
+      --slate: #5fa0b8;
+      --slate-bright: #95d2e8;
+      --slate-dark: #224758;
+      --cream: #f4ebd4;
+      --cream-dim: #bfd0df;
+      --crimson: #e84848;
+      --green: #4cd48b;
+      --font-display: 'ChakraPetch', system-ui, sans-serif;
+      --font-mono: 'SpaceMono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-navy);
+      color: var(--cream);
+      font-family: var(--font-mono);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Buttons */
+    .bp-btn {
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border: 2px solid var(--panel-border);
+      background: linear-gradient(180deg, #1a3552 0%, #102338 100%);
+      color: var(--cream);
+      border-radius: 6px;
+      padding: 8px 14px;
+      min-height: 40px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 3px 0 rgba(5, 12, 22, 0.8), inset 0 1px 0 rgba(255, 225, 165, 0.2);
+      transition: transform 0.08s ease, filter 0.12s ease, background 0.12s ease;
+    }
+
+    .bp-btn:hover {
+      filter: brightness(1.14);
+    }
+
+    .bp-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(5, 12, 22, 0.8);
+    }
+
+    .bp-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .bp-btn-amber {
+      background: linear-gradient(180deg, #f2a83b 0%, #c47a1b 100%);
+      color: #121c27;
+      border-color: #ffe09e;
+      box-shadow: 0 3px 0 #5b3709, inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .bp-btn-slate {
+      background: linear-gradient(180deg, #4f8fa8 0%, #2d6278 100%);
+      color: #f6fbff;
+      border-color: #9ad8ef;
+      box-shadow: 0 3px 0 #15313d, inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    .bp-btn-stamp {
+      background: linear-gradient(180deg, #f5b342 0%, #c97316 100%);
+      color: #101b27;
+      border: 2px solid #ffe4a8;
+      font-size: 16px;
+      padding: 10px 20px;
+      min-height: 48px;
+      box-shadow: 0 4px 0 #663506, 0 0 18px rgba(242, 168, 59, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .bp-btn-icon {
+      min-width: 42px;
+      min-height: 42px;
+      padding: 6px 10px;
+      font-size: 18px;
+    }
+
+    /* Top HUD */
+    #hud-top {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: start;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .station-pill {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .station-pill .stn-code {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: var(--amber);
+      text-transform: uppercase;
+    }
+
+    .station-pill .stn-name {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--cream);
+      white-space: nowrap;
+    }
+
+    /* Telegraph Order Banner */
+    #order-banner {
+      background: linear-gradient(180deg, rgba(16, 35, 57, 0.94) 0%, rgba(10, 23, 39, 0.94) 100%);
+      border: 2px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 16px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(244, 235, 212, 0.1);
+      max-width: 720px;
+      justify-self: center;
+      width: 100%;
+    }
+
+    .order-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+      flex-wrap: wrap;
+    }
+
+    .order-tag {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--amber-bright);
+    }
+
+    .order-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .type-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid rgba(149, 210, 232, 0.45);
+      background: rgba(34, 71, 88, 0.65);
+      color: var(--slate-bright);
+      text-transform: uppercase;
+    }
+
+    .type-badge.cap {
+      border-color: rgba(242, 168, 59, 0.7);
+      background: rgba(125, 78, 18, 0.55);
+      color: var(--amber-bright);
+    }
+
+    #order-text {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.38;
+      color: var(--cream);
+      margin: 0;
+    }
+
+    #order-text strong {
+      color: var(--amber-bright);
+    }
+
+    .score-pill {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border-dim);
+      border-radius: 6px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--cream);
+    }
+
+    .score-pill span.val {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--amber-bright);
+    }
+
+    /* Bottom Dock */
+    #hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    #feedback-strip {
+      background: rgba(10, 24, 40, 0.92);
+      border: 1.5px solid var(--panel-border-dim);
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 13px;
+      color: var(--cream-dim);
+      text-align: center;
+      max-width: 780px;
+      width: auto;
+      min-height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: border-color 0.2s, background 0.2s, color 0.2s;
+    }
+
+    #feedback-strip.error {
+      background: rgba(88, 16, 22, 0.94);
+      border-color: var(--crimson);
+      color: #ffd8d8;
+      box-shadow: 0 0 18px rgba(232, 72, 72, 0.45);
+    }
+
+    #feedback-strip.success {
+      background: rgba(15, 62, 42, 0.94);
+      border-color: var(--green);
+      color: #d6ffea;
+      box-shadow: 0 0 18px rgba(76, 212, 139, 0.35);
+    }
+
+    #control-deck {
+      background: linear-gradient(180deg, rgba(16, 36, 58, 0.95) 0%, rgba(10, 22, 37, 0.97) 100%);
+      border: 2px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 228, 168, 0.16);
+      max-width: 100%;
+    }
+
+    .deck-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .deck-divider {
+      width: 1.5px;
+      height: 36px;
+      background: rgba(201, 150, 70, 0.35);
+    }
+
+    .deck-label {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--cream-dim);
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+      margin-right: 2px;
+    }
+
+    .deck-label.amber { color: var(--amber-bright); }
+    .deck-label.slate { color: var(--slate-bright); }
+
+    .counter-readout {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 18px;
+      min-width: 34px;
+      text-align: center;
+      padding: 5px 6px;
+      background: #081524;
+      border: 1.5px solid rgba(201, 150, 70, 0.5);
+      border-radius: 5px;
+      color: var(--cream);
+    }
+
+    .dial-readout {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 19px;
+      min-width: 66px;
+      text-align: center;
+      padding: 5px 8px;
+      background: #081524;
+      border: 2px solid var(--amber);
+      border-radius: 5px;
+      color: var(--amber-bright);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(10, 24, 42, 0.42) 0%, rgba(7, 16, 28, 0.82) 100%);
+      padding: 20px;
+    }
+
+    .title-card {
+      background: linear-gradient(180deg, rgba(16, 36, 58, 0.95) 0%, rgba(10, 22, 37, 0.96) 100%);
+      border: 2.5px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 28px 34px;
+      max-width: 560px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(244, 235, 212, 0.14);
+    }
+
+    .title-kicker {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      color: var(--amber);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .title-card h1 {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 4.5vw, 44px);
+      line-height: 1.05;
+      letter-spacing: 0.05em;
+      color: var(--cream);
+      margin: 0 0 12px 0;
+      text-shadow: 0 3px 0 rgba(5, 12, 22, 0.85);
+    }
+
+    .title-desc {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--cream-dim);
+      margin: 0 0 20px 0;
+    }
+
+    .title-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .title-step {
+      background: rgba(8, 19, 32, 0.72);
+      border: 1px solid rgba(201, 150, 70, 0.35);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--cream-dim);
+    }
+
+    .title-step b {
+      display: block;
+      font-family: var(--font-display);
+      color: var(--amber-bright);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      margin-bottom: 2px;
+    }
+
+    .title-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Modals (Route Clear, Station Map, Yard Upgrades) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(6, 14, 25, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, #152e4a 0%, #0d1f34 100%);
+      border: 2px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 20px 24px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 88dvh;
+      overflow-y: auto;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid rgba(201, 150, 70, 0.35);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-header h2 {
+      font-family: var(--font-display);
+      font-size: 22px;
+      letter-spacing: 0.06em;
+      margin: 0;
+      color: var(--amber-bright);
+      text-transform: uppercase;
+    }
+
+    .route-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .route-item {
+      background: rgba(9, 21, 36, 0.85);
+      border: 1.5px solid rgba(201, 150, 70, 0.4);
+      border-radius: 7px;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--cream);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.12s, transform 0.08s;
+    }
+
+    .route-item:hover:not(:disabled) {
+      border-color: var(--amber-bright);
+      transform: translateY(-1px);
+    }
+
+    .route-item.active {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 1px var(--amber);
+    }
+
+    .route-item:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .route-item .r-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-display);
+      font-size: 11px;
+      color: var(--amber);
+      letter-spacing: 0.1em;
+    }
+
+    .route-item .r-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--cream);
+    }
+
+    .route-item .r-meta {
+      font-size: 11px;
+      color: var(--cream-dim);
+    }
+
+    .medal-pill {
+      font-family: var(--font-display);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .medal-gold { background: #6b4b0a; color: #ffe07d; border: 1px solid #f5c242; }
+    .medal-silver { background: #304252; color: #dcebf7; border: 1px solid #a8c4d9; }
+    .medal-bronze { background: #522e18; color: #f2b78a; border: 1px solid #c97a44; }
+    .medal-none { background: rgba(255,255,255,0.08); color: #8fa6bc; }
+
+    /* Victory Summary */
+    .clear-summary {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .clear-medal-img {
+      width: 76px;
+      height: 76px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .clear-stats {
+      flex: 1;
+      min-width: 220px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: rgba(8, 19, 32, 0.8);
+      border: 1px solid rgba(201, 150, 70, 0.35);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .stat-box .lbl {
+      font-size: 11px;
+      color: var(--cream-dim);
+      text-transform: uppercase;
+    }
+
+    .stat-box .num {
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--amber-bright);
+    }
+
+    .upgrade-banner {
+      background: rgba(125, 78, 18, 0.35);
+      border: 1.5px solid var(--amber);
+      border-radius: 7px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: var(--amber-bright);
+    }
+
+    .upgrades-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .upgrade-chip {
+      background: rgba(8, 19, 32, 0.82);
+      border: 1px solid rgba(201, 150, 70, 0.35);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--cream-dim);
+    }
+    .upgrade-chip.unlocked {
+      border-color: var(--amber);
+      color: var(--cream);
+    }
+    .upgrade-chip b {
+      display: block;
+      font-family: var(--font-display);
+      color: var(--amber-bright);
+      font-size: 13px;
+    }
+
+    /* Compact Landscape Phone Responsive Rules (e.g. 844x390) */
+    @media (max-height: 460px), (max-width: 900px) {
+      #ui-root {
+        padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+      #hud-top {
+        gap: 6px;
+      }
+      .station-pill {
+        padding: 4px 8px;
+      }
+      .station-pill .stn-name {
+        font-size: 13px;
+      }
+      #order-banner {
+        padding: 5px 10px;
+      }
+      #order-text {
+        font-size: 12px;
+        line-height: 1.28;
+      }
+      .order-meta {
+        margin-bottom: 2px;
+      }
+      #hud-bottom {
+        gap: 4px;
+      }
+      #feedback-strip {
+        padding: 3px 8px;
+        font-size: 11px;
+        min-height: 22px;
+      }
+      #control-deck {
+        padding: 4px 8px;
+        gap: 6px;
+        flex-wrap: nowrap;
+      }
+      .deck-group {
+        gap: 3px;
+      }
+      .deck-divider {
+        display: none;
+      }
+      .deck-label {
+        font-size: 9px;
+      }
+      .bp-btn {
+        min-height: 34px;
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      .bp-btn-icon {
+        min-width: 32px;
+        min-height: 34px;
+        padding: 2px 5px;
+        font-size: 13px;
+      }
+      .bp-btn-stamp {
+        min-height: 34px;
+        padding: 4px 10px;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .counter-readout {
+        font-size: 13px;
+        min-width: 24px;
+        padding: 3px 3px;
+      }
+      .dial-readout {
+        font-size: 13px;
+        min-width: 44px;
+        padding: 3px 4px;
+      }
+      .title-card {
+        padding: 16px 20px;
+      }
+      .title-steps {
+        display: none;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top Dispatch Bar -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-cluster interactive">
+        <div class="station-pill">
+          <span class="stn-code" id="hud-stn-code">STN 01 / 08</span>
+          <span class="stn-name" id="hud-stn-name">Pine Ridge Pass</span>
+        </div>
+        <button class="bp-btn" id="btn-routes" title="Station Route Map">Routes</button>
+      </div>
+
+      <div id="order-banner" class="interactive">
+        <div class="order-meta">
+          <span class="order-tag">TELEGRAPH DISPATCH ORDER</span>
+          <div class="order-badges" id="order-badges"></div>
+        </div>
+        <p id="order-text">Loading dispatch order...</p>
+      </div>
+
+      <div class="hud-cluster interactive">
+        <div class="score-pill" title="Dispatcher Score &amp; Medals">
+          <span>PTS</span>
+          <span class="val" id="hud-score">0</span>
+          <span>·</span>
+          <span id="hud-medals">0/8</span>
+        </div>
+        <button class="bp-btn" id="btn-mute" title="Toggle Audio">SFX</button>
+      </div>
+    </div>
+
+    <!-- Bottom Tactile Control Deck -->
+    <div id="hud-bottom" class="hidden">
+      <div id="feedback-strip">Align the Passenger &amp; Freight tape bars to match the ratio, then set tons per box.</div>
+
+      <div id="control-deck" class="interactive">
+        <div class="deck-group">
+          <div class="deck-label amber"><span>PASS</span><span>CARS</span></div>
+          <button class="bp-btn bp-btn-amber bp-btn-icon" id="btn-pass-minus" aria-label="Remove passenger box">−</button>
+          <div class="counter-readout" id="val-pass">1</div>
+          <button class="bp-btn bp-btn-amber bp-btn-icon" id="btn-pass-plus" aria-label="Add passenger box">+</button>
+        </div>
+
+        <div class="deck-divider"></div>
+
+        <div class="deck-group">
+          <div class="deck-label slate"><span>FREIGHT</span><span>CARS</span></div>
+          <button class="bp-btn bp-btn-slate bp-btn-icon" id="btn-freight-minus" aria-label="Remove freight box">−</button>
+          <div class="counter-readout" id="val-freight">1</div>
+          <button class="bp-btn bp-btn-slate bp-btn-icon" id="btn-freight-plus" aria-label="Add freight box">+</button>
+        </div>
+
+        <div class="deck-divider"></div>
+
+        <div class="deck-group">
+          <div class="deck-label"><span>TONS</span><span>/ BOX</span></div>
+          <button class="bp-btn bp-btn-icon" id="btn-ton-m5" aria-label="Decrease tons by 5">−5</button>
+          <button class="bp-btn bp-btn-icon" id="btn-ton-m1" aria-label="Decrease tons by 1">−1</button>
+          <div class="dial-readout" id="val-ton">5 t</div>
+          <button class="bp-btn bp-btn-icon" id="btn-ton-p1" aria-label="Increase tons by 1">+1</button>
+          <button class="bp-btn bp-btn-icon" id="btn-ton-p5" aria-label="Increase tons by 5">+5</button>
+        </div>
+
+        <div class="deck-divider"></div>
+
+        <div class="deck-group">
+          <button class="bp-btn bp-btn-stamp" id="btn-stamp">STAMP &amp; DISPATCH</button>
+          <button class="bp-btn" id="btn-hint" title="Show tape diagram hint">Hint</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="interactive">
+    <div class="title-card">
+      <div class="title-kicker">Alpine Division · Freight-Yard Dispatch</div>
+      <h1>TAPE DIAGRAM TELEGRAPH</h1>
+      <p class="title-desc">
+        Balance mountain railway trains using aligned tape diagrams. Every equal box holds the same hidden tonnage—misallocated cars trip the yard klaxons!
+      </p>
+      <div class="title-steps">
+        <div class="title-step"><b>1. BUILD RATIO</b>Snap amber Passenger &amp; slate Freight bars to match the order.</div>
+        <div class="title-step"><b>2. DIVIDE TONS</b>Split the known total or difference evenly across active boxes.</div>
+        <div class="title-step"><b>3. STAMP &amp; ROLL</b>Set tons per box and slam the stamp to clear the train!</div>
+      </div>
+      <div class="title-actions">
+        <button class="bp-btn bp-btn-stamp" id="btn-start">START DISPATCH</button>
+        <button class="bp-btn" id="btn-title-routes">STATION MAP</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Route Cleared Modal -->
+  <div id="clear-modal" class="modal-backdrop interactive hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="clear-title">DISPATCH CLEARED!</h2>
+        <span class="medal-pill medal-gold" id="clear-medal-pill">GOLD MEDAL</span>
+      </div>
+      <div class="clear-summary">
+        <img src="assets/sprites/medal_badge.png" alt="Dispatcher Medal" class="clear-medal-img">
+        <div class="clear-stats">
+          <div class="stat-box">
+            <div class="lbl">Passenger Total</div>
+            <div class="num" id="clear-pass-tons">10 t</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl">Freight Total</div>
+            <div class="num" id="clear-freight-tons">20 t</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl">Per-Box Value</div>
+            <div class="num" id="clear-per-box">10 t / box</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl">Points Earned</div>
+            <div class="num" id="clear-points">+300</div>
+          </div>
+        </div>
+      </div>
+      <div class="upgrade-banner hidden" id="clear-upgrade-banner"></div>
+      <p id="clear-equation" style="margin: 0 0 16px 0; font-size: 13px; color: var(--cream-dim);"></p>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+        <button class="bp-btn" id="btn-clear-routes">Station Map</button>
+        <button class="bp-btn" id="btn-clear-replay">Replay</button>
+        <button class="bp-btn bp-btn-stamp" id="btn-clear-next">NEXT ROUTE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Station Map & Yard Upgrades Modal -->
+  <div id="routes-modal" class="modal-backdrop interactive hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>MOUNTAIN RAILWAY ROUTES</h2>
+        <button class="bp-btn" id="btn-routes-close">Close</button>
+      </div>
+      <div class="route-grid" id="route-grid"></div>
+      <div style="border-top: 1px solid rgba(201,150,70,0.35); padding-top: 12px;">
+        <div style="font-family: var(--font-display); font-size: 13px; letter-spacing: 0.1em; color: var(--amber); text-transform: uppercase;">
+          VINTAGE YARD UPGRADES &amp; BADGES
+        </div>
+        <div class="upgrades-list" id="upgrades-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Ratio Alchemy Mixer</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f7eedc;
+      --parchment-deep: #ebd9b8;
+      --wood-dark: #3b2214;
+      --wood-mid: #5a351f;
+      --brass: #c9923b;
+      --brass-bright: #e9bc65;
+      --ink: #2b1a10;
+      --ink-muted: #6b4b35;
+      --emerald-ok: #1f7a4d;
+      --crimson-warn: #b52b3a;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2c190e;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Full-viewport UI overlay layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(12px + var(--safe-top)) calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(180deg, rgba(64, 37, 21, 0.94), rgba(43, 24, 13, 0.96));
+      border: 2px solid var(--brass);
+      border-radius: 999px;
+      padding: 6px 14px;
+      color: #fdf4e3;
+      font-size: 14px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 224, 150, 0.25);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    }
+
+    .hud-pill .label {
+      color: #e4c590;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .hud-pill .val {
+      font-weight: 700;
+      color: #fff8ea;
+      font-size: 15px;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 999px;
+      border: 2px solid var(--brass);
+      background: linear-gradient(180deg, #5a341d, #3a2010);
+      color: #fdf2dc;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      padding: 0 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Main Workspace Layout: Left canvas breathing room, Right Ratio Ledger */
+    #workspace-grid {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      min-height: 0;
+      padding: 6px 0;
+      pointer-events: none;
+    }
+
+    /* Left-side Feedback Readout (anchored bottom-left over workbench) */
+    #feedback-dock {
+      flex: 1;
+      align-self: flex-end;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-end;
+      padding-bottom: 4px;
+      pointer-events: none;
+      min-width: 0;
+    }
+
+    #shade-readout {
+      pointer-events: auto;
+      width: min(460px, 100%);
+      background: linear-gradient(180deg, #fbf3e4, #efe0c2);
+      border: 3px solid var(--brass);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(24, 12, 4, 0.55);
+      animation: popIn 0.22s ease-out;
+    }
+
+    #shade-readout.state-perfect {
+      border-color: #2d9e64;
+      background: linear-gradient(180deg, #f3fcf6, #ddf2e4);
+    }
+
+    #shade-readout.state-off {
+      border-color: #c83e4d;
+      background: linear-gradient(180deg, #fff5f3, #f6e1dc);
+    }
+
+    #shade-readout.state-volume {
+      border-color: #d48a1c;
+      background: linear-gradient(180deg, #fffaf0, #f5e6c8);
+    }
+
+    .readout-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .readout-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .readout-stars {
+      font-size: 18px;
+      letter-spacing: 2px;
+      color: #d98e14;
+    }
+
+    .swatch-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .swatch-box {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1.5px solid rgba(90, 53, 31, 0.22);
+      border-radius: 10px;
+      padding: 6px 9px;
+    }
+
+    .swatch-dot {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid rgba(43, 26, 16, 0.35);
+      box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.38), 0 1px 4px rgba(0, 0, 0, 0.2);
+      flex-shrink: 0;
+    }
+
+    .swatch-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      font-size: 12px;
+    }
+
+    .swatch-meta strong {
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .readout-msg {
+      font-size: 13.5px;
+      line-height: 1.38;
+      color: #3c2416;
+      margin: 0;
+    }
+
+    /* Right-hand Diegetic Ratio Ledger Panel */
+    #ledger-panel {
+      pointer-events: auto;
+      width: min(410px, 44vw);
+      max-height: calc(100dvh - 84px);
+      overflow-y: auto;
+      background: linear-gradient(180deg, var(--parchment), var(--parchment-deep));
+      border: 3px solid var(--brass);
+      border-radius: 18px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 32px rgba(20, 10, 4, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #ledger-panel.royal-mode {
+      border-color: #e8b339;
+      box-shadow: 0 0 0 2px rgba(181, 43, 58, 0.55), 0 14px 36px rgba(32, 12, 4, 0.65);
+    }
+
+    .order-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px dashed rgba(112, 74, 42, 0.3);
+      padding-bottom: 8px;
+    }
+
+    .order-kicker {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8a5628;
+      font-weight: 700;
+    }
+
+    .order-kicker.royal {
+      color: #b02034;
+    }
+
+    .order-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 22px;
+      line-height: 1.15;
+      color: var(--ink);
+      margin: 2px 0 0;
+    }
+
+    .target-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #fff9ee;
+      border: 2px solid var(--brass);
+      border-radius: 12px;
+      padding: 5px 10px;
+      flex-shrink: 0;
+    }
+
+    .target-chip-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(43, 26, 16, 0.35);
+      box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.4);
+      margin-bottom: 2px;
+    }
+
+    .target-chip span {
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+
+    .order-goal-banner {
+      background: linear-gradient(90deg, rgba(201, 146, 59, 0.18), rgba(201, 146, 59, 0.08));
+      border-left: 4px solid var(--brass);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    .order-goal-banner strong {
+      color: #6b2b10;
+    }
+
+    /* Multi-Row Ratio Table */
+    .ratio-table-wrap {
+      flex-shrink: 0;
+      background: rgba(255, 252, 244, 0.78);
+      border: 2px solid rgba(122, 82, 46, 0.35);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    #ledger-panel > * {
+      flex-shrink: 0;
+    }
+
+    .ratio-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .ratio-table th {
+      background: linear-gradient(180deg, #52301b, #3d2212);
+      color: #fdf3df;
+      padding: 8px 6px;
+      font-size: 12.5px;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+    }
+
+    .pigment-th {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      justify-content: center;
+    }
+
+    .pigment-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      flex-shrink: 0;
+    }
+
+    .ratio-table td {
+      padding: 7px 6px;
+      border-top: 1px solid rgba(122, 82, 46, 0.22);
+      font-size: 15px;
+    }
+
+    .row-tag {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      text-align: left;
+      padding-left: 10px !important;
+      white-space: nowrap;
+    }
+
+    .row-base {
+      background: rgba(235, 217, 184, 0.45);
+      font-weight: 700;
+    }
+
+    .row-guide {
+      background: rgba(255, 250, 238, 0.65);
+      color: #5b3e28;
+    }
+
+    .row-active {
+      background: rgba(242, 183, 5, 0.16);
+      font-weight: 700;
+    }
+
+    .target-cell-highlight {
+      background: rgba(201, 146, 59, 0.28);
+      color: #5a2208;
+      border-radius: 6px;
+      padding: 2px 6px;
+      display: inline-block;
+    }
+
+    /* Quick Scale Helper Row */
+    .scale-tools {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .scale-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .scale-btns {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .scale-chip {
+      cursor: pointer;
+      min-height: 34px;
+      min-width: 38px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1.5px solid var(--brass);
+      background: #fff9ec;
+      color: var(--wood-dark);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+
+    .scale-chip:hover {
+      background: #f5e2ba;
+    }
+
+    .scale-chip:active {
+      transform: scale(0.94);
+    }
+
+    /* Pigment Stepper Controls */
+    .beaker-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .beaker-card {
+      background: rgba(255, 252, 245, 0.85);
+      border: 2px solid rgba(122, 82, 46, 0.3);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .beaker-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .beaker-val {
+      font-size: 20px;
+      color: var(--ink);
+    }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .step-btn {
+      cursor: pointer;
+      flex: 1;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 2px solid rgba(90, 53, 31, 0.35);
+      background: linear-gradient(180deg, #fffdf8, #eddcc0);
+      color: var(--ink);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .step-btn:hover {
+      background: linear-gradient(180deg, #fff8e8, #e6cc9e);
+    }
+
+    .step-btn:active {
+      transform: scale(0.94);
+    }
+
+    .step-btn.small-step {
+      font-size: 13px;
+      min-height: 34px;
+      background: #f6ead4;
+    }
+
+    /* Primary Action Button */
+    .action-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .primary-btn {
+      cursor: pointer;
+      flex: 1;
+      min-height: 48px;
+      border-radius: 12px;
+      border: 2px solid #f0c975;
+      background: linear-gradient(180deg, #c97d28, #9c5616);
+      color: #fffaf0;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 4px 12px rgba(48, 22, 6, 0.45), inset 0 1px 0 rgba(255, 240, 195, 0.4);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .primary-btn.btn-rinse {
+      border-color: #93d4e8;
+      background: linear-gradient(180deg, #277da1, #195672);
+    }
+
+    .primary-btn.btn-next {
+      border-color: #8ee0b2;
+      background: linear-gradient(180deg, #278a57, #1a633d);
+    }
+
+    /* Title Overlay (over live animated workbench) */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(36, 18, 8, 0.35), rgba(22, 11, 5, 0.72));
+      pointer-events: auto;
+    }
+
+    .title-card {
+      width: min(520px, 94vw);
+      background: linear-gradient(180deg, #fbf3e2, #ebd6b0);
+      border: 4px solid var(--brass);
+      border-radius: 24px;
+      padding: 28px 30px 24px;
+      text-align: center;
+      box-shadow: 0 20px 55px rgba(15, 7, 2, 0.72), inset 0 2px 0 rgba(255, 255, 255, 0.75);
+    }
+
+    .title-badge {
+      display: inline-block;
+      background: #4b2a16;
+      color: #f6d48a;
+      border: 1.5px solid var(--brass);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .title-heading {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(32px, 5vw, 46px);
+      line-height: 1.08;
+      color: var(--wood-dark);
+      margin: 0 0 10px;
+      text-shadow: 0 2px 0 rgba(255, 248, 232, 0.9);
+    }
+
+    .title-sub {
+      font-size: 15.5px;
+      line-height: 1.45;
+      color: #543522;
+      margin: 0 0 18px;
+    }
+
+    .title-pill-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .title-pill {
+      background: rgba(255, 252, 244, 0.8);
+      border: 1.5px solid rgba(150, 102, 48, 0.4);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 13px;
+      color: #4a2d1a;
+    }
+
+    #start-btn {
+      cursor: pointer;
+      width: 100%;
+      max-width: 280px;
+      min-height: 54px;
+      border-radius: 14px;
+      border: 2.5px solid #f5d483;
+      background: linear-gradient(180deg, #cc7e24, #965011);
+      color: #fffcf5;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      box-shadow: 0 6px 18px rgba(42, 18, 4, 0.48), inset 0 1px 0 rgba(255, 242, 204, 0.5);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    #start-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    #start-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Modal Overlay (Shift Complete / Royal Commission Arrival) */
+    #modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(24, 12, 5, 0.62);
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(470px, 94vw);
+      background: linear-gradient(180deg, #fcf4e5, #ebd7b3);
+      border: 4px solid var(--brass);
+      border-radius: 22px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow: 0 18px 46px rgba(15, 7, 2, 0.7);
+      animation: popIn 0.24s ease-out;
+    }
+
+    .modal-card.royal-card {
+      border-color: #e8b339;
+      background: linear-gradient(180deg, #fff9ec, #f3dfb7);
+    }
+
+    .modal-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 28px;
+      color: var(--wood-dark);
+      margin: 6px 0 8px;
+    }
+
+    .modal-body {
+      font-size: 15px;
+      line-height: 1.48;
+      color: #4f311d;
+      margin: 0 0 18px;
+    }
+
+    .unlock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #462614;
+      color: #fdebc5;
+      border: 2px solid var(--brass-bright);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    /* Compact Landscape Phone & Editor Pane Adjustments */
+    @media (max-width: 900px) {
+      #ui-layer {
+        padding: calc(8px + var(--safe-top)) calc(10px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(10px + var(--safe-left));
+      }
+      #ledger-panel {
+        width: min(370px, 48vw);
+        padding: 10px 12px;
+        gap: 7px;
+      }
+      .order-title {
+        font-size: 18px;
+      }
+      .order-goal-banner {
+        font-size: 12.5px;
+        padding: 6px 8px;
+      }
+      .ratio-table th, .ratio-table td {
+        padding: 5px 4px;
+        font-size: 13px;
+      }
+      .step-btn {
+        min-height: 38px;
+      }
+      .primary-btn {
+        min-height: 44px;
+        font-size: 17px;
+      }
+      .hud-pill {
+        padding: 4px 10px;
+        font-size: 12.5px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ledger-panel {
+        max-height: calc(100dvh - 54px);
+        padding: 7px 10px;
+        gap: 4px;
+      }
+      .order-head {
+        padding-bottom: 4px;
+      }
+      .order-kicker {
+        font-size: 10px;
+      }
+      .order-title {
+        font-size: 15px;
+      }
+      .target-chip {
+        padding: 3px 7px;
+      }
+      .target-chip-dot {
+        width: 18px;
+        height: 18px;
+      }
+      .order-goal-banner {
+        font-size: 11.5px;
+        padding: 4px 7px;
+      }
+      .ratio-table th, .ratio-table td {
+        padding: 3px 4px;
+        font-size: 12px;
+      }
+      .scale-chip {
+        min-height: 26px;
+        min-width: 32px;
+        padding: 2px 6px;
+        font-size: 11.5px;
+      }
+      .beaker-card {
+        padding: 4px 6px;
+        gap: 3px;
+      }
+      .beaker-card-head {
+        font-size: 12px;
+      }
+      .beaker-val {
+        font-size: 15px;
+      }
+      .step-btn {
+        min-height: 30px;
+        font-size: 14px;
+      }
+      .stepper-row + .stepper-row {
+        display: none;
+      }
+      .primary-btn {
+        min-height: 36px;
+        font-size: 15px;
+      }
+      #shade-readout {
+        padding: 8px 10px;
+      }
+      .readout-title {
+        font-size: 15px;
+      }
+      .readout-msg {
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="hud-bar" class="hidden">
+      <div class="hud-group">
+        <div class="hud-pill"><span class="label">Shift</span><span class="val" id="hud-shift">1</span></div>
+        <div class="hud-pill"><span class="label">Order</span><span class="val" id="hud-order">1 / 3</span></div>
+        <div class="hud-pill"><span class="label">Stars</span><span class="val" id="hud-stars">0 ★</span></div>
+        <div class="hud-pill"><span class="label">Streak</span><span class="val" id="hud-streak">0</span></div>
+      </div>
+      <div class="hud-group">
+        <button id="mute-btn" class="hud-btn" type="button" aria-label="Toggle Audio">🔊 Sound</button>
+      </div>
+    </div>
+
+    <!-- Main Workbench + Ledger -->
+    <div id="workspace-grid" class="hidden">
+      <div id="feedback-dock">
+        <div id="shade-readout" class="hidden">
+          <div class="readout-header">
+            <span class="readout-title" id="readout-title">Shade Readout</span>
+            <span class="readout-stars" id="readout-stars"></span>
+          </div>
+          <div class="swatch-compare">
+            <div class="swatch-box">
+              <div class="swatch-dot" id="swatch-target"></div>
+              <div class="swatch-meta">
+                <span>Target Shade</span>
+                <strong id="swatch-target-ratio">3 : 5</strong>
+              </div>
+            </div>
+            <div class="swatch-box">
+              <div class="swatch-dot" id="swatch-yours"></div>
+              <div class="swatch-meta">
+                <span>Your Batch</span>
+                <strong id="swatch-yours-ratio">3 : 7</strong>
+              </div>
+            </div>
+          </div>
+          <p class="readout-msg" id="readout-msg"></p>
+        </div>
+      </div>
+
+      <aside id="ledger-panel" aria-label="Ratio Table Ledger">
+        <div class="order-head">
+          <div>
+            <div class="order-kicker" id="order-kicker">Guild Order #1</div>
+            <h2 class="order-title" id="order-title">Ceremonial Sash</h2>
+          </div>
+          <div class="target-chip">
+            <div class="target-chip-dot" id="target-chip-dot"></div>
+            <span>Target</span>
+          </div>
+        </div>
+
+        <div class="order-goal-banner" id="order-goal-banner">
+          Match ratio <strong>2 : 3</strong> to fill a <strong>15 L</strong> vat.
+        </div>
+
+        <div class="ratio-table-wrap">
+          <table class="ratio-table">
+            <thead>
+              <tr>
+                <th style="text-align:left;padding-left:10px;">Row</th>
+                <th><span class="pigment-th"><span class="pigment-dot" id="th-dot-a"></span><span id="th-name-a">Indigo</span></span></th>
+                <th><span class="pigment-th"><span class="pigment-dot" id="th-dot-b"></span><span id="th-name-b">Saffron</span></span></th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="ratio-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="scale-tools">
+          <span class="scale-label">Scale base row:</span>
+          <div class="scale-btns" id="scale-btns">
+            <button type="button" class="scale-chip" data-scale="0.5">÷2</button>
+            <button type="button" class="scale-chip" data-scale="2">×2</button>
+            <button type="button" class="scale-chip" data-scale="3">×3</button>
+            <button type="button" class="scale-chip" data-scale="4">×4</button>
+            <button type="button" class="scale-chip" data-scale="1">Reset</button>
+          </div>
+        </div>
+
+        <div class="beaker-controls">
+          <div class="beaker-card">
+            <div class="beaker-card-head">
+              <span class="pigment-th"><span class="pigment-dot" id="ctrl-dot-a"></span><span id="ctrl-name-a">Indigo</span></span>
+              <span class="beaker-val" id="ctrl-val-a">2 L</span>
+            </div>
+            <div class="stepper-row">
+              <button type="button" class="step-btn" id="btn-a-minus" aria-label="Decrease Pigment A">−</button>
+              <button type="button" class="step-btn" id="btn-a-plus" aria-label="Increase Pigment A">+</button>
+            </div>
+            <div class="stepper-row">
+              <button type="button" class="step-btn small-step" id="btn-a-minus5">−5</button>
+              <button type="button" class="step-btn small-step" id="btn-a-plus5">+5</button>
+            </div>
+          </div>
+
+          <div class="beaker-card">
+            <div class="beaker-card-head">
+              <span class="pigment-th"><span class="pigment-dot" id="ctrl-dot-b"></span><span id="ctrl-name-b">Saffron</span></span>
+              <span class="beaker-val" id="ctrl-val-b">3 L</span>
+            </div>
+            <div class="stepper-row">
+              <button type="button" class="step-btn" id="btn-b-minus" aria-label="Decrease Pigment B">−</button>
+              <button type="button" class="step-btn" id="btn-b-plus" aria-label="Increase Pigment B">+</button>
+            </div>
+            <div class="stepper-row">
+              <button type="button" class="step-btn small-step" id="btn-b-minus5">−5</button>
+              <button type="button" class="step-btn small-step" id="btn-b-plus5">+5</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button type="button" class="primary-btn" id="primary-action-btn">Pour Batch</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-badge">Artisan Dye-Workshop • Equivalent Ratios</div>
+      <h1 class="title-heading">Ratio Alchemy Mixer</h1>
+      <p class="title-sub">
+        Scale indigo, saffron, and jewel-toned pigments in exact part-to-part ratios to fill ceremonial copper vats without shifting the shade.
+      </p>
+      <div class="title-pill-row">
+        <span class="title-pill">Multi-Row Ratio Tables</span>
+        <span class="title-pill">Live Shade Mixing</span>
+        <span class="title-pill">Royal Commissions</span>
+      </div>
+      <button type="button" id="start-btn" disabled>Loading Workshop...</button>
+    </div>
+  </div>
+
+  <!-- Shift / Royal Commission Modal -->
+  <div id="modal-overlay" class="hidden">
+    <div class="modal-card" id="modal-card">
+      <div class="title-badge" id="modal-badge">Shift Complete</div>
+      <h2 class="modal-title" id="modal-title">Masterful Work!</h2>
+      <div class="unlock-badge hidden" id="modal-unlock"></div>
+      <p class="modal-body" id="modal-body"></p>
+      <button type="button" class="primary-btn btn-next" id="modal-cta-btn">Continue</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Unit Rate Relay</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #07111c;
+      --panel-bg: rgba(9, 22, 36, 0.86);
+      --panel-bg-strong: rgba(8, 19, 32, 0.94);
+      --teal: #22e3d0;
+      --teal-dim: rgba(34, 227, 208, 0.22);
+      --teal-glow: rgba(34, 227, 208, 0.45);
+      --amber: #ffb838;
+      --amber-dim: rgba(255, 184, 56, 0.22);
+      --coral: #ff5b6e;
+      --coral-dim: rgba(255, 91, 110, 0.22);
+      --text-main: #eaf7fb;
+      --text-muted: #8fb4c4;
+      --font-ui: 'ChakraPetch', system-ui, sans-serif;
+      --font-mono: 'SpaceMono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Diegetic Holographic Overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Telemetry HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      margin-left: 52px; /* Safe zone for host play menu button */
+      background: linear-gradient(90deg, rgba(8, 21, 35, 0.92), rgba(11, 30, 46, 0.88));
+      border: 1px solid rgba(34, 227, 208, 0.35);
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), inset 0 0 14px rgba(34, 227, 208, 0.08);
+      backdrop-filter: blur(6px);
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .hud-pill {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .hud-label {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    .hud-value {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .hud-value.teal { color: var(--teal); }
+    .hud-value.amber { color: var(--amber); }
+    .hud-value.coral { color: var(--coral); }
+
+    .budget-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 170px;
+      flex: 1;
+      max-width: 260px;
+    }
+
+    .budget-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .budget-bar-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(34, 227, 208, 0.25);
+    }
+
+    .budget-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #18b8a8, #22e3d0);
+      border-radius: 999px;
+      transition: width 0.35s ease, background 0.35s ease;
+      box-shadow: 0 0 10px var(--teal-glow);
+    }
+
+    .budget-bar-fill.warn {
+      background: linear-gradient(90deg, #e08d1a, #ffb838);
+      box-shadow: 0 0 10px rgba(255, 184, 56, 0.5);
+    }
+
+    .budget-bar-fill.danger {
+      background: linear-gradient(90deg, #d9364a, #ff5b6e);
+      box-shadow: 0 0 10px rgba(255, 91, 110, 0.6);
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid rgba(34, 227, 208, 0.4);
+      background: rgba(10, 28, 44, 0.9);
+      color: var(--teal);
+      font-family: var(--font-ui);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover { background: rgba(34, 227, 208, 0.16); border-color: var(--teal); }
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* Spacer for the Phaser Cross-Country Telemetry Map Strip */
+    #map-spacer {
+      height: 76px;
+      flex-shrink: 0;
+    }
+
+    /* Mission Prompt Banner */
+    #prompt-bar {
+      align-self: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 7px 18px;
+      margin-bottom: 10px;
+      background: rgba(8, 22, 36, 0.92);
+      border: 1px solid rgba(34, 227, 208, 0.5);
+      border-radius: 999px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 16px rgba(34, 227, 208, 0.18);
+      text-align: center;
+      max-width: 96%;
+    }
+
+    .prompt-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--teal-dim);
+      color: var(--teal);
+      border: 1px solid rgba(34, 227, 208, 0.45);
+      white-space: nowrap;
+    }
+
+    .prompt-tag.speed {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border-color: rgba(255, 184, 56, 0.45);
+    }
+
+    .prompt-text {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+    }
+
+    /* Dual Holographic Rate Boards */
+    #boards-container {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 24px;
+      max-width: 1060px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: center;
+      min-height: 0;
+    }
+
+    .rate-board {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px 18px;
+      background: linear-gradient(165deg, rgba(10, 28, 44, 0.9), rgba(6, 17, 29, 0.94));
+      border: 1.5px solid rgba(34, 227, 208, 0.42);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(34, 227, 208, 0.08);
+      backdrop-filter: blur(8px);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    .rate-board.board-b {
+      border-color: rgba(82, 200, 255, 0.42);
+    }
+
+    .rate-board.normalized {
+      border-color: var(--teal);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55), 0 0 22px rgba(34, 227, 208, 0.28), inset 0 0 24px rgba(34, 227, 208, 0.14);
+    }
+
+    .rate-board.winner-flash {
+      border-color: #3dffb8;
+      box-shadow: 0 0 32px rgba(61, 255, 184, 0.55);
+    }
+
+    .rate-board.wrong-flash {
+      border-color: var(--coral);
+      box-shadow: 0 0 32px rgba(255, 91, 110, 0.55);
+    }
+
+    .board-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .board-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .board-icon {
+      width: 56px;
+      height: 48px;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.6));
+      flex-shrink: 0;
+    }
+
+    .board-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--teal);
+      text-transform: uppercase;
+    }
+
+    .board-b .board-badge {
+      color: #62d4ff;
+    }
+
+    .board-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .lock-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(143, 180, 196, 0.35);
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .lock-pill.locked {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(255, 184, 56, 0.16);
+      box-shadow: 0 0 12px rgba(255, 184, 56, 0.25);
+    }
+
+    /* Raw Offer Box */
+    .offer-strip {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(4, 13, 23, 0.72);
+      border: 1px solid rgba(34, 227, 208, 0.2);
+      border-radius: 10px;
+    }
+
+    .offer-caption {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .offer-main {
+      font-family: var(--font-mono);
+      font-size: 21px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    /* Interactive Normalization Dial Section */
+    .dial-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      background: rgba(6, 20, 34, 0.76);
+      border: 1px solid rgba(34, 227, 208, 0.22);
+      border-radius: 12px;
+    }
+
+    .dial-readout-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .dial-gauge-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dial-svg {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+    }
+
+    .dial-rate-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dial-rate-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .dial-rate-value {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-main);
+      transition: color 0.15s ease;
+    }
+
+    .rate-board.normalized .dial-rate-value {
+      color: var(--teal);
+      text-shadow: 0 0 12px rgba(34, 227, 208, 0.45);
+    }
+
+    .dial-formula {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    .rate-board.normalized .dial-formula {
+      color: var(--amber);
+    }
+
+    /* Slider + Stepper Controls */
+    .dial-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(34, 227, 208, 0.45);
+      background: rgba(14, 38, 58, 0.9);
+      color: var(--teal);
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.12s ease, transform 0.1s ease, border-color 0.12s ease;
+    }
+
+    .step-btn:hover:not(:disabled) {
+      background: rgba(34, 227, 208, 0.2);
+      border-color: var(--teal);
+    }
+
+    .step-btn:active:not(:disabled) {
+      transform: scale(0.93);
+    }
+
+    .step-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .dial-slider-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .dial-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(34, 227, 208, 0.45), rgba(143, 180, 196, 0.25));
+      outline: none;
+      cursor: pointer;
+    }
+
+    .dial-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--teal);
+      border: 3px solid #071625;
+      box-shadow: 0 0 12px var(--teal-glow);
+      cursor: pointer;
+    }
+
+    .dial-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--teal);
+      border: 3px solid #071625;
+      box-shadow: 0 0 12px var(--teal-glow);
+      cursor: pointer;
+    }
+
+    .dial-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    .dial-ticks .target-tick {
+      color: var(--teal);
+      font-weight: 700;
+    }
+
+    /* Dispatch Action Button */
+    .dispatch-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 11px;
+      border: 1.5px solid var(--teal);
+      background: linear-gradient(180deg, rgba(24, 184, 168, 0.28), rgba(13, 98, 102, 0.42));
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 14px rgba(34, 227, 208, 0.2);
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .dispatch-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, rgba(34, 227, 208, 0.45), rgba(16, 130, 128, 0.55));
+      box-shadow: 0 4px 20px rgba(34, 227, 208, 0.4);
+    }
+
+    .dispatch-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .dispatch-btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    /* Bottom Bonus Pill */
+    #bonus-strip {
+      align-self: center;
+      margin-top: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(8, 22, 36, 0.88);
+      border: 1px solid rgba(143, 180, 196, 0.3);
+      font-size: 13px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+
+    #bonus-strip.ready {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(42, 30, 10, 0.9);
+      box-shadow: 0 0 18px rgba(255, 184, 56, 0.3);
+      font-weight: 700;
+    }
+
+    /* Fullscreen Overlays (Title, Feedback, Summary) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(5, 13, 23, 0.68);
+      backdrop-filter: blur(5px);
+      pointer-events: auto;
+    }
+
+    .overlay-card {
+      width: 100%;
+      max-width: 540px;
+      padding: 24px 26px;
+      background: linear-gradient(165deg, rgba(10, 28, 46, 0.96), rgba(6, 16, 28, 0.98));
+      border: 1.5px solid rgba(34, 227, 208, 0.55);
+      border-radius: 18px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), 0 0 30px rgba(34, 227, 208, 0.2);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .overlay-card.alert {
+      border-color: var(--coral);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75), 0 0 30px rgba(255, 91, 110, 0.28);
+    }
+
+    .overlay-card.gold {
+      border-color: var(--amber);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75), 0 0 30px rgba(255, 184, 56, 0.28);
+    }
+
+    .title-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--teal);
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--teal-dim);
+      border: 1px solid rgba(34, 227, 208, 0.4);
+    }
+
+    .title-heading {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(34, 227, 208, 0.5);
+      line-height: 1.05;
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      max-width: 440px;
+    }
+
+    .title-art-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      margin: 2px 0;
+    }
+
+    .title-art-row img {
+      height: 70px;
+      width: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.65));
+    }
+
+    .cta-btn {
+      min-width: 220px;
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: 2px solid var(--teal);
+      background: linear-gradient(180deg, #1ed4c2, #108a86);
+      color: #04131c;
+      font-family: var(--font-ui);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(34, 227, 208, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover { filter: brightness(1.1); }
+    .cta-btn:active { transform: scale(0.96); }
+
+    .best-record {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--amber);
+      letter-spacing: 0.05em;
+    }
+
+    .compare-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .compare-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(5, 16, 28, 0.85);
+      border: 1px solid rgba(143, 180, 196, 0.25);
+      text-align: left;
+    }
+
+    .compare-box.win {
+      border-color: var(--teal);
+      background: rgba(14, 48, 52, 0.65);
+    }
+
+    .compare-box.lose {
+      border-color: var(--coral);
+      background: rgba(52, 16, 26, 0.55);
+    }
+
+    .compare-box-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .compare-box-math {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: #ffffff;
+      margin-top: 4px;
+    }
+
+    .summary-stats {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-tile {
+      padding: 10px 8px;
+      border-radius: 10px;
+      background: rgba(5, 16, 28, 0.85);
+      border: 1px solid rgba(34, 227, 208, 0.28);
+    }
+
+    .stat-tile-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--teal);
+    }
+
+    .stat-tile-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+    }
+
+    /* Compact landscape phone (844x390) & narrow editor pane (~820px) */
+    @media (max-height: 480px) {
+      #ui-layer {
+        padding: 4px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+      }
+      #hud-top {
+        padding: 4px 10px;
+        gap: 8px;
+      }
+      .hud-value { font-size: 14px; }
+      #map-spacer { height: 42px; }
+      #prompt-bar {
+        padding: 3px 12px;
+        margin-bottom: 4px;
+      }
+      .prompt-text { font-size: 13px; }
+      #boards-container { gap: 10px; }
+      .rate-board {
+        padding: 7px 11px;
+        gap: 5px;
+      }
+      .board-icon { width: 34px; height: 28px; }
+      .board-name { font-size: 14px; }
+      .offer-strip { padding: 4px 10px; }
+      .offer-main { font-size: 15px; }
+      .dial-panel { padding: 6px 10px; gap: 4px; }
+      .dial-svg { width: 34px; height: 34px; }
+      .dial-rate-value { font-size: 15px; }
+      .dial-formula { font-size: 11px; }
+      .step-btn { width: 44px; height: 36px; font-size: 18px; }
+      .dispatch-btn { min-height: 38px; padding: 5px 12px; font-size: 14px; }
+      #bonus-strip { display: none !important; }
+      .overlay-card { padding: 14px 18px; gap: 8px; }
+      .title-art-row img { height: 46px; }
+      .cta-btn { min-height: 44px; padding: 8px 20px; font-size: 16px; }
+    }
+
+    @media (max-width: 720px) and (min-height: 481px) {
+      #boards-container {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        overflow-y: auto;
+      }
+      #map-spacer { height: 56px; }
+      .budget-wrap { min-width: 110px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <!-- Top Telemetry HUD -->
+    <header id="hud-top" class="interactive hidden">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Relay Leg</span>
+          <span id="hud-leg" class="hud-value teal">1 / 8</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Sector Route</span>
+          <span id="hud-route" class="hud-value">PACIFIC → SIERRA</span>
+        </div>
+      </div>
+
+      <div class="budget-wrap">
+        <div class="budget-header">
+          <span class="hud-label">Dispatch Budget</span>
+          <span id="hud-budget" class="hud-value teal">$100</span>
+        </div>
+        <div class="budget-bar-track">
+          <div id="hud-budget-bar" class="budget-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value amber">0</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio" title="Toggle Audio">🔊</button>
+      </div>
+    </header>
+
+    <!-- Space reserved for Phaser cross-country telemetry map strip -->
+    <div id="map-spacer"></div>
+
+    <!-- Objective Prompt Banner -->
+    <div id="prompt-bar" class="hidden">
+      <span id="prompt-tag" class="prompt-tag">SUPPLY PACKS</span>
+      <span id="prompt-text" class="prompt-text">PICK THE BETTER BUY — Lowest Cost per Kilogram ($/kg)</span>
+    </div>
+
+    <!-- Dual Holographic Rate Boards -->
+    <main id="boards-container" class="hidden">
+      <!-- Option A Board -->
+      <section id="board-a" class="rate-board board-a interactive" aria-label="Option A Rate Board">
+        <div class="board-header">
+          <div class="board-title-group">
+            <img id="icon-a" class="board-icon" src="assets/sprites/cargo_pack.png" alt="Option A">
+            <div>
+              <div class="board-badge">OPTION A</div>
+              <div id="name-a" class="board-name">Aero-Crate Alpha</div>
+            </div>
+          </div>
+          <span id="lock-a" class="lock-pill">DIAL TO 1</span>
+        </div>
+
+        <div class="offer-strip">
+          <span class="offer-caption">BUNDLE OFFER</span>
+          <span id="offer-a" class="offer-main">$18 for 3 kg</span>
+        </div>
+
+        <div class="dial-panel">
+          <div class="dial-readout-row">
+            <div class="dial-gauge-wrap">
+              <svg class="dial-svg" viewBox="0 0 60 60" aria-hidden="true">
+                <circle cx="30" cy="30" r="24" fill="none" stroke="rgba(143,180,196,0.2)" stroke-width="6" />
+                <circle id="arc-a" cx="30" cy="30" r="24" fill="none" stroke="#22e3d0" stroke-width="6" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="0" transform="rotate(-90 30 30)" />
+                <text id="arc-txt-a" x="30" y="34" text-anchor="middle" fill="#eaf7fb" font-family="SpaceMono, monospace" font-size="13" font-weight="700">3</text>
+              </svg>
+              <div class="dial-rate-block">
+                <span id="rate-lbl-a" class="dial-rate-label">SCALED FOR 3 KG</span>
+                <span id="rate-val-a" class="dial-rate-value">$18.00</span>
+              </div>
+            </div>
+            <div id="formula-a" class="dial-formula">Slide to 1 kg</div>
+          </div>
+
+          <div class="dial-controls">
+            <button id="minus-a" class="step-btn" type="button" aria-label="Decrease Option A units">−</button>
+            <div class="dial-slider-wrap">
+              <input id="slider-a" class="dial-slider" type="range" min="1" max="5" step="1" value="3" aria-label="Normalize Option A">
+              <div class="dial-ticks">
+                <span id="tick-min-a" class="target-tick">1 kg (UNIT)</span>
+                <span id="tick-max-a">3 kg</span>
+              </div>
+            </div>
+            <button id="plus-a" class="step-btn" type="button" aria-label="Increase Option A units">+</button>
+          </div>
+        </div>
+
+        <button id="dispatch-a" class="dispatch-btn" type="button">DISPATCH A</button>
+      </section>
+
+      <!-- Option B Board -->
+      <section id="board-b" class="rate-board board-b interactive" aria-label="Option B Rate Board">
+        <div class="board-header">
+          <div class="board-title-group">
+            <img id="icon-b" class="board-icon" src="assets/sprites/cargo_pack_b.png" alt="Option B">
+            <div>
+              <div class="board-badge">OPTION B</div>
+              <div id="name-b" class="board-name">Bulk-Pack Beta</div>
+            </div>
+          </div>
+          <span id="lock-b" class="lock-pill">DIAL TO 1</span>
+        </div>
+
+        <div class="offer-strip">
+          <span class="offer-caption">BUNDLE OFFER</span>
+          <span id="offer-b" class="offer-main">$28 for 4 kg</span>
+        </div>
+
+        <div class="dial-panel">
+          <div class="dial-readout-row">
+            <div class="dial-gauge-wrap">
+              <svg class="dial-svg" viewBox="0 0 60 60" aria-hidden="true">
+                <circle cx="30" cy="30" r="24" fill="none" stroke="rgba(143,180,196,0.2)" stroke-width="6" />
+                <circle id="arc-b" cx="30" cy="30" r="24" fill="none" stroke="#62d4ff" stroke-width="6" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="0" transform="rotate(-90 30 30)" />
+                <text id="arc-txt-b" x="30" y="34" text-anchor="middle" fill="#eaf7fb" font-family="SpaceMono, monospace" font-size="13" font-weight="700">4</text>
+              </svg>
+              <div class="dial-rate-block">
+                <span id="rate-lbl-b" class="dial-rate-label">SCALED FOR 4 KG</span>
+                <span id="rate-val-b" class="dial-rate-value">$28.00</span>
+              </div>
+            </div>
+            <div id="formula-b" class="dial-formula">Slide to 1 kg</div>
+          </div>
+
+          <div class="dial-controls">
+            <button id="minus-b" class="step-btn" type="button" aria-label="Decrease Option B units">−</button>
+            <div class="dial-slider-wrap">
+              <input id="slider-b" class="dial-slider" type="range" min="1" max="5" step="1" value="4" aria-label="Normalize Option B">
+              <div class="dial-ticks">
+                <span id="tick-min-b" class="target-tick">1 kg (UNIT)</span>
+                <span id="tick-max-b">4 kg</span>
+              </div>
+            </div>
+            <button id="plus-b" class="step-btn" type="button" aria-label="Increase Option B units">+</button>
+          </div>
+        </div>
+
+        <button id="dispatch-b" class="dispatch-btn" type="button">DISPATCH B</button>
+      </section>
+    </main>
+
+    <!-- Perfect Rate Bonus Hint -->
+    <div id="bonus-strip" class="hidden">
+      Dial both boards to 1 for a +$10 Perfect Rate Bonus — or dispatch directly!
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="overlay-title" class="overlay-backdrop">
+    <div class="overlay-card">
+      <div class="title-eyebrow">GRADE 6 COURIER TELEMETRY</div>
+      <h1 class="title-heading">UNIT RATE RELAY</h1>
+      <div class="title-art-row">
+        <img src="assets/sprites/cargo_pack.png" alt="Supply Pack">
+        <img src="assets/sprites/coordinator.png" alt="Logistics Coordinator" style="height:86px;width:72px;object-fit:cover;object-position:center bottom;">
+        <img src="assets/sprites/delivery_drone.png" alt="Delivery Drone">
+      </div>
+      <p class="title-sub">
+        Normalize supply packs ($/kg) and delivery drones (km/hr) to per-1 unit rates.
+        Pick the better buy or fastest drone across 8 relay legs before your dispatch budget runs out!
+      </p>
+      <div id="title-best" class="best-record hidden"></div>
+      <button id="btn-start" class="cta-btn" type="button">START RELAY</button>
+    </div>
+  </div>
+
+  <!-- Round Feedback Overlay -->
+  <div id="overlay-feedback" class="overlay-backdrop hidden">
+    <div id="feedback-card" class="overlay-card">
+      <div id="fb-eyebrow" class="title-eyebrow">DISPATCH CONFIRMED</div>
+      <h2 id="fb-title" class="title-heading" style="font-size: 28px;">PERFECT RATE! +$10</h2>
+      <p id="fb-desc" class="title-sub">Option A is cheaper per kilogram.</p>
+      <div class="compare-grid">
+        <div id="fb-box-a" class="compare-box">
+          <div class="compare-box-title">OPTION A</div>
+          <div id="fb-math-a" class="compare-box-math">$18 ÷ 3 kg = $6.00/kg</div>
+        </div>
+        <div id="fb-box-b" class="compare-box">
+          <div class="compare-box-title">OPTION B</div>
+          <div id="fb-math-b" class="compare-box-math">$28 ÷ 4 kg = $7.00/kg</div>
+        </div>
+      </div>
+      <button id="btn-next-leg" class="cta-btn" type="button">NEXT LEG →</button>
+    </div>
+  </div>
+
+  <!-- Mission Complete / Failed Summary Overlay -->
+  <div id="overlay-summary" class="overlay-backdrop hidden">
+    <div id="summary-card" class="overlay-card">
+      <div id="sum-eyebrow" class="title-eyebrow">RELAY TELEMETRY REPORT</div>
+      <h2 id="sum-title" class="title-heading" style="font-size: 32px;">MISSION COMPLETE</h2>
+      <p id="sum-desc" class="title-sub">Cross-country courier relay finished with funds to spare!</p>
+      <div class="summary-stats">
+        <div class="stat-tile">
+          <div id="sum-budget" class="stat-tile-val">$100</div>
+          <div class="stat-tile-lbl">Budget Left</div>
+        </div>
+        <div class="stat-tile">
+          <div id="sum-accuracy" class="stat-tile-val">8 / 8</div>
+          <div class="stat-tile-lbl">Accuracy</div>
+        </div>
+        <div class="stat-tile">
+          <div id="sum-score" class="stat-tile-val">1200</div>
+          <div class="stat-tile-lbl">Total Score</div>
+        </div>
+      </div>
+      <div id="sum-bonuses" class="best-record">Perfect Rate Bonuses: 0</div>
+      <button id="btn-restart" class="cta-btn" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
