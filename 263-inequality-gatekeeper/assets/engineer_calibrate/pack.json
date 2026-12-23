@@ -1,0 +1,71 @@
+{
+  "engineer_calibrate": {
+    "files": [
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f000",
+        "url": "assets/engineer_calibrate/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f001",
+        "url": "assets/engineer_calibrate/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f002",
+        "url": "assets/engineer_calibrate/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f003",
+        "url": "assets/engineer_calibrate/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f004",
+        "url": "assets/engineer_calibrate/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f005",
+        "url": "assets/engineer_calibrate/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f006",
+        "url": "assets/engineer_calibrate/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f007",
+        "url": "assets/engineer_calibrate/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f008",
+        "url": "assets/engineer_calibrate/frame_008.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f009",
+        "url": "assets/engineer_calibrate/frame_009.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f010",
+        "url": "assets/engineer_calibrate/frame_010.png"
+      },
+      {
+        "type": "image",
+        "key": "engineer_calibrate__f011",
+        "url": "assets/engineer_calibrate/frame_011.png"
+      },
+      {
+        "type": "animation",
+        "key": "engineer_calibrate__anims",
+        "url": "assets/engineer_calibrate/animation.json"
+      }
+    ]
+  }
+}

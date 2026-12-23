@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Inequality Gatekeeper</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --navy: #14284b;
+      --blueprint: #1b4d89;
+      --blueprint-dark: #10325c;
+      --cyan: #22d3ee;
+      --cyan-glow: rgba(34, 211, 238, 0.55);
+      --gold: #fbbf24;
+      --gold-dark: #d97706;
+      --coral: #f43f5e;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --cream: #fffbeb;
+      --paper: #f0f9ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #10325c;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--navy);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Root */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    /* Top Bar */
+    .top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .stat-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 50, 92, 0.9);
+      color: #ffffff;
+      border: 2.5px solid #38bdf8;
+      border-radius: 14px;
+      padding: 5px 12px;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 3px 0 rgba(10, 25, 52, 0.75);
+      white-space: nowrap;
+    }
+
+    .pill .val {
+      color: var(--gold);
+      font-family: 'LilitaOne', sans-serif;
+      letter-spacing: 0.4px;
+      font-size: 17px;
+    }
+
+    .hearts-pill {
+      border-color: #fb7185;
+      letter-spacing: 2px;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 2.5px solid #38bdf8;
+      background: rgba(16, 50, 92, 0.92);
+      color: #fff;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 0 rgba(10, 25, 52, 0.75);
+      transition: transform 0.08s ease;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+    }
+
+    /* Ride Safety Rule Sign */
+    .rule-sign {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border: 3.5px solid var(--navy);
+      border-radius: 18px;
+      padding: 7px 18px 7px 12px;
+      box-shadow: 0 5px 0 var(--navy), 0 8px 20px rgba(0, 0, 0, 0.25);
+      max-width: min(560px, 60vw);
+      position: relative;
+    }
+
+    .rule-ride-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: #e0f2fe;
+      border: 2.5px solid var(--blueprint);
+      overflow: hidden;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .rule-ride-sprite {
+      width: 304px;
+      height: 76px;
+      background-image: url('assets/sprites/ride_icons_4x1.png');
+      background-size: 304px 76px;
+      background-repeat: no-repeat;
+      margin-left: -14px;
+      margin-top: -26px;
+      transition: transform 0.2s ease;
+    }
+
+    .rule-text-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .rule-ride-name {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--blueprint);
+    }
+
+    .rule-prompt {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(18px, 2.4vw, 26px);
+      color: var(--navy);
+      line-height: 1.1;
+      letter-spacing: 0.3px;
+    }
+
+    .rule-prompt .highlight {
+      color: #be123c;
+    }
+
+    /* Middle Toast / VIP Alert / Diagnostic Banner */
+    .mid-banners {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin: auto 0;
+      pointer-events: none;
+    }
+
+    .banner-pill {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 18px;
+      border-radius: 16px;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      text-align: center;
+      max-width: min(640px, 92vw);
+    }
+
+    .banner-pill.visible {
+      display: inline-flex;
+    }
+
+    .banner-tutorial {
+      background: rgba(16, 50, 92, 0.92);
+      color: #e0f2fe;
+      border: 2.5px solid var(--cyan);
+      font-size: 14px;
+    }
+
+    .banner-vip {
+      background: linear-gradient(90deg, #7e22ce, #c026d3);
+      color: #fef08a;
+      border: 3px solid #fde047;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      letter-spacing: 0.6px;
+      animation: pulseVip 0.55s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulseVip {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    .banner-error {
+      background: #fff1f2;
+      color: #9f1239;
+      border: 3px solid #f43f5e;
+      pointer-events: auto;
+    }
+
+    .banner-success {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 3px solid #10b981;
+    }
+
+    .banner-unlock {
+      background: linear-gradient(135deg, #1e3a8a, #0284c7);
+      color: #fef08a;
+      border: 3px solid #fbbf24;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      letter-spacing: 0.5px;
+    }
+
+    /* Bottom Number-Line Blueprint Console */
+    .console-deck {
+      pointer-events: auto;
+      width: min(940px, 98vw);
+      margin: 0 auto;
+      background:
+        linear-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.12) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(16, 50, 92, 0.96) 0%, rgba(12, 36, 68, 0.98) 100%);
+      background-size: 20px 20px, 20px 20px, 100% 100%;
+      border: 3px solid #38bdf8;
+      border-radius: 20px;
+      padding: 10px 16px 12px;
+      box-shadow: 0 6px 0 #091d3a, 0 10px 28px rgba(0, 0, 0, 0.4);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: opacity 0.2s ease, border-color 0.2s ease;
+    }
+
+    .console-deck.locked {
+      border-color: #10b981;
+    }
+
+    .console-deck.error-flash {
+      border-color: #f43f5e;
+    }
+
+    /* Interactive Number Line Track */
+    .numberline-wrap {
+      position: relative;
+      width: 100%;
+      height: 68px;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .numberline-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    /* Controls Row */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .expr-badge {
+      background: rgba(10, 26, 51, 0.9);
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      padding: 6px 14px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      color: #7dd3fc;
+      letter-spacing: 0.6px;
+      min-width: 118px;
+      text-align: center;
+    }
+
+    .deck-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 2.5px solid #7dd3fc;
+      background: #1e4e8c;
+      color: #ffffff;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 3px 0 #0c2344;
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .deck-btn:active {
+      transform: translateY(2px);
+    }
+
+    .deck-btn.active {
+      background: #0284c7;
+      border-color: #fde047;
+      color: #fef9c3;
+    }
+
+    .deck-btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .circle-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 3px solid #22d3ee;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .circle-icon.closed {
+      background: #22d3ee;
+    }
+
+    .circle-icon.open {
+      background: #10325c;
+    }
+
+    .lock-btn {
+      min-height: 46px;
+      padding: 8px 24px;
+      border-radius: 14px;
+      border: 3px solid #fef08a;
+      background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #064e3b;
+      transition: transform 0.08s ease, filter 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .lock-btn:hover {
+      filter: brightness(1.07);
+    }
+
+    .lock-btn:active {
+      transform: translateY(2px);
+    }
+
+    .lock-btn:disabled {
+      background: #475569;
+      border-color: #94a3b8;
+      box-shadow: 0 3px 0 #1e293b;
+      cursor: default;
+    }
+
+    /* Title & Game Over Modal Overlays */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(16, 50, 92, 0.45), rgba(9, 25, 50, 0.78));
+      backdrop-filter: blur(2px);
+    }
+
+    .screen-overlay.hidden {
+      display: none;
+    }
+
+    .blueprint-card {
+      width: min(540px, 94vw);
+      background:
+        linear-gradient(rgba(56, 189, 248, 0.13) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.13) 1px, transparent 1px),
+        linear-gradient(180deg, #154074 0%, #0e2c52 100%);
+      background-size: 22px 22px, 22px 22px, 100% 100%;
+      border: 4px solid #38bdf8;
+      border-radius: 24px;
+      padding: 24px 26px;
+      color: #ffffff;
+      text-align: center;
+      box-shadow: 0 10px 0 #081a34, 0 18px 40px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .card-kicker {
+      display: inline-block;
+      background: #fbbf24;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--navy);
+    }
+
+    .card-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.05;
+      color: #fef08a;
+      text-shadow: 0 4px 0 #091d3a;
+      margin: 0;
+    }
+
+    .card-desc {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #e0f2fe;
+      margin: 0;
+      max-width: 440px;
+    }
+
+    .mini-legend {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: #bae6fd;
+      background: rgba(8, 26, 52, 0.55);
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .mini-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cta-btn {
+      min-width: 210px;
+      min-height: 52px;
+      padding: 12px 28px;
+      border-radius: 16px;
+      border: 3.5px solid #fef08a;
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 24px;
+      letter-spacing: 0.8px;
+      text-shadow: 0 2px 0 #78350f;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #78350f;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .cta-btn:active {
+      transform: translateY(3px);
+    }
+
+    .cta-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .summary-box {
+      background: rgba(8, 26, 52, 0.65);
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      padding: 10px 8px;
+    }
+
+    .summary-label {
+      font-size: 12px;
+      color: #7dd3fc;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .summary-num {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 26px;
+      color: #fde047;
+      margin-top: 2px;
+    }
+
+    /* Compact Landscape Phone Reflow (e.g., 844x390) */
+    @media (max-height: 460px) {
+      #hud-layer {
+        padding: 6px 10px;
+      }
+      .pill {
+        padding: 3px 9px;
+        font-size: 13px;
+      }
+      .pill .val {
+        font-size: 14px;
+      }
+      .rule-sign {
+        padding: 4px 12px 4px 8px;
+        gap: 8px;
+      }
+      .rule-ride-badge {
+        width: 36px;
+        height: 36px;
+      }
+      .rule-ride-sprite {
+        width: 224px;
+        height: 56px;
+        background-size: 224px 56px;
+        margin-left: -10px;
+        margin-top: -19px;
+      }
+      .rule-ride-name {
+        font-size: 10px;
+      }
+      .rule-prompt {
+        font-size: 16px;
+      }
+      .console-deck {
+        padding: 6px 12px 8px;
+        gap: 4px;
+      }
+      .numberline-wrap {
+        height: 50px;
+      }
+      .deck-btn, .lock-btn {
+        min-height: 38px;
+        padding: 5px 12px;
+        font-size: 13px;
+      }
+      .lock-btn {
+        font-size: 16px;
+      }
+      .expr-badge {
+        font-size: 16px;
+        padding: 4px 10px;
+        min-width: 96px;
+      }
+      .blueprint-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .card-title {
+        font-size: 28px;
+      }
+      .card-desc {
+        font-size: 13px;
+      }
+      .cta-btn {
+        min-height: 44px;
+        font-size: 20px;
+        padding: 8px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="top-row">
+      <div class="stat-cluster">
+        <div class="pill">WAVE <span id="hud-wave" class="val">1</span></div>
+        <div class="pill">SCORE <span id="hud-score" class="val">0</span></div>
+        <div class="pill hearts-pill" id="hud-lives">❤️❤️❤️</div>
+        <div class="pill">BLUEPRINTS <span id="hud-blueprints" class="val">0/4</span></div>
+      </div>
+
+      <div class="rule-sign" id="rule-sign">
+        <div class="rule-ride-badge">
+          <div class="rule-ride-sprite" id="rule-ride-sprite"></div>
+        </div>
+        <div class="rule-text-col">
+          <div class="rule-ride-name" id="rule-ride-name">COASTER LOOP • HEIGHT RULE</div>
+          <div class="rule-prompt" id="rule-prompt">At least <span class="highlight">120 cm</span></div>
+        </div>
+      </div>
+
+      <div class="stat-cluster">
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <div class="mid-banners">
+      <div id="banner-tutorial" class="banner-pill banner-tutorial"></div>
+      <div id="banner-vip" class="banner-pill banner-vip">⚡ V.I.P. EXPRESS DASH! LOCK GATE FAST!</div>
+      <div id="banner-feedback" class="banner-pill"></div>
+      <div id="banner-unlock" class="banner-pill banner-unlock"></div>
+    </div>
+
+    <div class="console-deck" id="console-deck">
+      <div class="numberline-wrap" id="numberline-wrap" aria-label="Interactive Number Line">
+        <svg class="numberline-svg" id="numberline-svg" viewBox="0 0 880 68" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="controls-row">
+        <div class="control-group">
+          <div class="expr-badge" id="expr-badge">h ≥ 120</div>
+          <button id="btn-circle" class="deck-btn" type="button">
+            <span id="btn-circle-icon" class="circle-icon closed"></span>
+            <span id="btn-circle-label">CLOSED (≤ / ≥)</span>
+          </button>
+          <button id="btn-ray" class="deck-btn" type="button">
+            <span id="btn-ray-label">RAY RIGHT ▶</span>
+          </button>
+        </div>
+        <button id="btn-lock" class="lock-btn" type="button">LOCK GATE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="screen-overlay">
+    <div class="blueprint-card">
+      <div class="card-kicker">Grade 6 Math • Theme Park Blueprint</div>
+      <h1 class="card-title">INEQUALITY GATEKEEPER</h1>
+      <p class="card-desc">
+        Configure each ride's laser turnstile! Place the boundary circle on the number line, choose <strong>Open (○)</strong> or <strong>Closed (●)</strong>, aim the acceptance ray, and test incoming riders.
+      </p>
+      <div class="mini-legend">
+        <span><span class="circle-icon open"></span> Open: &lt; or &gt; (excludes boundary)</span>
+        <span><span class="circle-icon closed"></span> Closed: ≤ or ≥ (includes boundary)</span>
+      </div>
+      <button id="btn-start" class="cta-btn" type="button" disabled>LOADING PARK...</button>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Overlay -->
+  <div id="gameover-overlay" class="screen-overlay hidden">
+    <div class="blueprint-card">
+      <div class="card-kicker" id="over-kicker">Shift Complete</div>
+      <h1 class="card-title" id="over-title">PARK CLOSED!</h1>
+      <p class="card-desc" id="over-desc">Great work calibrating the turnstiles!</p>
+      <div class="summary-stats">
+        <div class="summary-box">
+          <div class="summary-label">Score</div>
+          <div class="summary-num" id="over-score">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-label">Best</div>
+          <div class="summary-num" id="over-best">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-label">Blueprints</div>
+          <div class="summary-num" id="over-blueprints">0/4</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="cta-btn" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

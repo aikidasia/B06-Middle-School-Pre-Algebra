@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Sailmaker's Shears</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f6eedc;
+      --parchment-dark: #e6d6b5;
+      --ink: #24303c;
+      --ink-muted: #52606e;
+      --navy: #1b3650;
+      --navy-deep: #122538;
+      --chalk: #2b7dc4;
+      --chalk-bright: #49a6f0;
+      --brass: #c9922c;
+      --brass-light: #ecc160;
+      --crimson: #c23b3b;
+      --emerald: #2a8a5b;
+      --shadow: 0 8px 24px rgba(18, 25, 34, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #4e3522;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay shell */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: linear-gradient(180deg, rgba(249, 243, 228, 0.96) 0%, rgba(235, 221, 192, 0.96) 100%);
+      border: 2px solid #8a6434;
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(25, 16, 8, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      padding: 8px 14px;
+      pointer-events: auto;
+    }
+
+    .order-card {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 210px;
+      max-width: 340px;
+    }
+
+    .order-kicker {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--chalk);
+      font-weight: 700;
+    }
+
+    .order-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 20px;
+      line-height: 1.15;
+      color: var(--navy-deep);
+    }
+
+    .order-dims {
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .stats-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      display: block;
+      line-height: 1.1;
+    }
+
+    .stat-val {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 18px;
+      color: var(--navy-deep);
+      line-height: 1.15;
+    }
+
+    .stat-val.profit { color: #8c5a0b; }
+    .stat-val.waste-warn { color: var(--crimson); }
+    .stat-val.bolt-ok { color: var(--emerald); }
+
+    .coin-icon {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid #8a6434;
+      background: linear-gradient(180deg, #f8f0dc 0%, #e1cda3 100%);
+      color: var(--navy-deep);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 3px 8px rgba(25, 16, 8, 0.28);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .icon-btn:hover { filter: brightness(1.04); }
+    .icon-btn:active { transform: translateY(1px) scale(0.98); }
+
+    /* Bottom HUD bar: Prompt + Blue Chalk Accuracy Meter + Action button */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .chalk-meter-plate {
+      min-width: 230px;
+      max-width: 300px;
+      background: linear-gradient(180deg, rgba(22, 42, 62, 0.94) 0%, rgba(16, 31, 47, 0.96) 100%);
+      border: 2px solid #5c9ed6;
+      border-radius: 12px;
+      padding: 8px 13px;
+      color: #eaf4ff;
+      box-shadow: 0 5px 16px rgba(10, 18, 28, 0.42);
+      pointer-events: auto;
+    }
+
+    .chalk-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .chalk-title {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #9ed0fa;
+    }
+
+    .chalk-angle {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      color: #ffffff;
+    }
+
+    .chalk-bar-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      border: 1px solid rgba(158, 208, 250, 0.35);
+    }
+
+    .chalk-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #3c98e8 0%, #7cc8ff 100%);
+      transition: width 0.06s linear, background 0.12s ease;
+    }
+
+    .chalk-bar-fill.bad {
+      background: linear-gradient(90deg, #d14848 0%, #f07654 100%);
+    }
+
+    .chalk-status {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #c9e4fc;
+      min-height: 16px;
+    }
+
+    .prompt-plate {
+      flex: 1;
+      min-width: 220px;
+      max-width: 520px;
+      text-align: center;
+      padding: 9px 16px;
+      background: rgba(249, 243, 228, 0.95);
+      border: 2px solid #8a6434;
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(25, 16, 8, 0.3);
+      font-size: 14px;
+      line-height: 1.3;
+      color: var(--navy-deep);
+    }
+
+    .prompt-plate strong {
+      color: var(--chalk);
+    }
+
+    .action-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .primary-btn {
+      min-height: 46px;
+      padding: 10px 20px;
+      border-radius: 12px;
+      border: 2px solid #7d5215;
+      background: linear-gradient(180deg, #f2c868 0%, #cc8d26 100%);
+      color: #241605;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(25, 16, 8, 0.35), inset 0 1px 0 rgba(255, 245, 210, 0.7);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .primary-btn:hover { filter: brightness(1.06); }
+    .primary-btn:active { transform: translateY(1px) scale(0.98); }
+
+    .primary-btn.pulse {
+      animation: btnPulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes btnPulse {
+      0%, 100% { box-shadow: 0 4px 12px rgba(25, 16, 8, 0.35), 0 0 0 0 rgba(236, 193, 96, 0.7); }
+      50% { box-shadow: 0 4px 16px rgba(25, 16, 8, 0.4), 0 0 0 8px rgba(236, 193, 96, 0); }
+    }
+
+    /* Toast feedback banner */
+    #toast-banner {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      max-width: min(560px, 90vw);
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.35;
+      text-align: center;
+      pointer-events: none;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #toast-banner.error {
+      background: rgba(155, 34, 34, 0.96);
+      border: 2px solid #f5a3a3;
+      color: #fff6f6;
+    }
+
+    #toast-banner.success {
+      background: rgba(24, 92, 62, 0.96);
+      border: 2px solid #8be3b8;
+      color: #f2fff8;
+    }
+
+    #toast-banner.info {
+      background: rgba(23, 55, 84, 0.96);
+      border: 2px solid #86c5f7;
+      color: #f0f8ff;
+    }
+
+    /* Fullscreen modal backdrops */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(22, 16, 10, 0.56);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .parchment-modal {
+      width: min(540px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #faf3e3 0%, #eadbbf 100%);
+      border: 3px solid #7f592c;
+      border-radius: 18px;
+      box-shadow: 0 18px 46px rgba(15, 10, 5, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      padding: 24px 28px;
+      text-align: center;
+      color: var(--ink);
+    }
+
+    .title-emblem {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      margin-bottom: 6px;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25));
+    }
+
+    .modal-kicker {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--chalk);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .modal-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.08;
+      color: var(--navy-deep);
+      margin: 0 0 10px 0;
+    }
+
+    .modal-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      margin: 0 0 18px 0;
+    }
+
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      margin: 0 0 20px 0;
+      text-align: left;
+    }
+
+    .rule-item {
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid #c9b086;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .rule-item strong {
+      display: block;
+      color: var(--navy-deep);
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+
+    .formula-box {
+      background: #173049;
+      color: #eef7ff;
+      border: 2px solid #59a0dc;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin: 12px 0 16px 0;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 20px;
+      letter-spacing: 0.02em;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .summary-cell {
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid #c5ab80;
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .summary-cell .s-lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      display: block;
+    }
+
+    .summary-cell .s-val {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 22px;
+      color: var(--navy-deep);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Orders list grid */
+    .orders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px 0;
+      text-align: left;
+    }
+
+    .order-tile {
+      background: rgba(255, 255, 255, 0.7);
+      border: 2px solid #b59767;
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: transform 0.1s ease, border-color 0.12s ease;
+    }
+
+    .order-tile:hover {
+      border-color: var(--chalk);
+      transform: translateY(-1px);
+    }
+
+    .order-tile.active {
+      border-color: var(--chalk);
+      background: #eaf5ff;
+    }
+
+    .order-tile-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--chalk);
+      font-weight: 700;
+    }
+
+    .order-tile-name {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 17px;
+      color: var(--navy-deep);
+    }
+
+    .order-tile-meta {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 460px), (max-width: 860px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      #hud-top {
+        flex-wrap: nowrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .hud-plate {
+        padding: 4px 8px;
+        border-radius: 9px;
+      }
+      .order-card {
+        min-width: 0;
+        max-width: 240px;
+        flex-shrink: 1;
+      }
+      .order-kicker {
+        font-size: 9px;
+      }
+      .order-title {
+        font-size: 14px;
+      }
+      .order-dims {
+        font-size: 10px;
+      }
+      .stats-cluster {
+        gap: 5px;
+        flex-wrap: nowrap;
+      }
+      .stat-pill {
+        padding: 4px 7px;
+        gap: 5px;
+      }
+      .stat-label {
+        font-size: 9px;
+      }
+      .stat-val {
+        font-size: 13px;
+      }
+      .coin-icon {
+        width: 18px;
+        height: 18px;
+      }
+      .icon-btn {
+        min-width: 44px;
+        min-height: 36px;
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .chalk-meter-plate {
+        min-width: 170px;
+        padding: 5px 9px;
+      }
+      .chalk-angle {
+        font-size: 14px;
+      }
+      .chalk-status {
+        font-size: 11px;
+      }
+      .prompt-plate {
+        font-size: 12px;
+        padding: 5px 10px;
+      }
+      .primary-btn {
+        min-height: 40px;
+        padding: 6px 14px;
+        font-size: 15px;
+      }
+      .parchment-modal {
+        padding: 12px 18px;
+        max-height: 94dvh;
+      }
+      .title-emblem {
+        width: 36px;
+        height: 36px;
+        margin-bottom: 2px;
+      }
+      .modal-kicker {
+        font-size: 10px;
+        margin-bottom: 2px;
+      }
+      .modal-title {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+      .modal-sub {
+        font-size: 12px;
+        margin-bottom: 10px;
+        line-height: 1.3;
+      }
+      .rule-grid {
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .rule-item {
+        padding: 6px 8px;
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      .rule-item strong {
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-plate order-card">
+        <span id="hud-order-num" class="order-kicker">Order 1 of 6</span>
+        <span id="hud-order-name" class="order-title">Harbor Jib</span>
+        <span id="hud-order-dims" class="order-dims">Base 8 ft · Height 5 ft · Target 40 sq ft</span>
+      </div>
+
+      <div class="stats-cluster">
+        <div class="hud-plate stat-pill">
+          <div>
+            <span class="stat-label">Bolt Pile</span>
+            <span id="hud-bolt" class="stat-val bolt-ok">120 sq ft</span>
+          </div>
+        </div>
+        <div class="hud-plate stat-pill">
+          <div>
+            <span class="stat-label">Waste</span>
+            <span id="hud-waste" class="stat-val">0 sq ft</span>
+          </div>
+        </div>
+        <div class="hud-plate stat-pill">
+          <img class="coin-icon" src="assets/sprites/brass_coin.png" alt="Shillings">
+          <div>
+            <span class="stat-label">Profit</span>
+            <span id="hud-profit" class="stat-val profit">0 sh</span>
+          </div>
+        </div>
+        <button id="btn-orders" class="icon-btn" type="button" title="Sail Orders">Orders</button>
+        <button id="btn-reset" class="icon-btn" type="button" title="Reset Bolt (R)">Reset</button>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)">Sound</button>
+      </div>
+    </div>
+
+    <!-- Toast Banner -->
+    <div id="toast-banner" role="status" aria-live="polite"></div>
+
+    <!-- Bottom HUD -->
+    <div id="hud-bottom" class="hidden">
+      <div class="chalk-meter-plate">
+        <div class="chalk-header">
+          <span class="chalk-title">Blue Chalk Accuracy</span>
+          <span id="chalk-angle" class="chalk-angle">90.0°</span>
+        </div>
+        <div class="chalk-bar-track">
+          <div id="chalk-bar-fill" class="chalk-bar-fill"></div>
+        </div>
+        <div id="chalk-status" class="chalk-status">Drag shears straight down (90°)</div>
+      </div>
+
+      <div id="hud-prompt" class="prompt-plate">
+        Drag the brass shears straight down along the <strong>90° blue chalk altitude</strong>.
+      </div>
+
+      <div class="action-cluster">
+        <button id="btn-context" class="primary-btn hidden" type="button">Duplicate &amp; Pair</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="parchment-modal">
+      <img class="title-emblem" src="assets/sprites/harbor_stamp.png" alt="Sailmaker Guild Seal">
+      <div class="modal-kicker">Coastal Loft Geometry</div>
+      <h1 class="modal-title">Sailmaker's Shears</h1>
+      <p class="modal-sub">
+        Cut crisp parallelograms, triangles, and trapezoids from cream sailcloth by slicing along the <strong>perpendicular altitude</strong> and snapping overhangs into clean rectangles.
+      </p>
+      <div class="rule-grid">
+        <div class="rule-item">
+          <strong>1. Slice at 90°</strong>
+          Drag shears along true height — never the slant side!
+        </div>
+        <div class="rule-item">
+          <strong>2. Snap &amp; Halve</strong>
+          Snap overhangs into rectangles, or double triangles &amp; halve.
+        </div>
+        <div class="rule-item">
+          <strong>3. Save Cloth</strong>
+          Clean cuts avoid fabric waste and earn top shillings.
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-start" class="primary-btn pulse" type="button">Start Loft Shift</button>
+        <button id="btn-title-orders" class="icon-btn" type="button">Choose Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order Complete Modal -->
+  <div id="complete-modal" class="modal-backdrop hidden">
+    <div class="parchment-modal">
+      <img class="title-emblem" src="assets/sprites/harbor_stamp.png" alt="Approved Seal">
+      <div id="complete-kicker" class="modal-kicker">Order Approved</div>
+      <h2 id="complete-title" class="modal-title">Harbor Jib Complete!</h2>
+      <div id="complete-formula" class="formula-box">Area = 8 ft × 5 ft = 40 sq ft</div>
+      <div class="summary-stats">
+        <div class="summary-cell">
+          <span class="s-lbl">Accuracy</span>
+          <span id="sum-accuracy" class="s-val">98%</span>
+        </div>
+        <div class="summary-cell">
+          <span class="s-lbl">Order Waste</span>
+          <span id="sum-waste" class="s-val">0 sq ft</span>
+        </div>
+        <div class="summary-cell">
+          <span class="s-lbl">Profit Earned</span>
+          <span id="sum-profit" class="s-val">+120 sh</span>
+        </div>
+      </div>
+      <p id="complete-note" class="modal-sub">Clean perpendicular cut! Zero wasted canvas.</p>
+      <div class="modal-actions">
+        <button id="btn-next-order" class="primary-btn pulse" type="button">Next Sail Order</button>
+        <button id="btn-replay-order" class="icon-btn" type="button">Recut Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order Select Modal -->
+  <div id="orders-modal" class="modal-backdrop hidden">
+    <div class="parchment-modal">
+      <div class="modal-kicker">Harbor Sail Manifest</div>
+      <h2 class="modal-title">Select Sail Order</h2>
+      <div id="orders-grid" class="orders-grid"></div>
+      <div class="modal-actions">
+        <button id="btn-close-orders" class="icon-btn" type="button">Back to Loft</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

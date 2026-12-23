@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Brass Ledger Audit — Simple Interest &amp; Percent Error</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root" aria-hidden="true"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD Bar (visible during gameplay) -->
+    <header id="hud-bar" class="hud-bar hidden" aria-label="Shift Status">
+      <div class="hud-group hud-left">
+        <div class="hud-badge">
+          <span class="hud-label">DAY</span>
+          <span id="hud-day" class="hud-value mono">1</span>
+        </div>
+        <div class="hud-badge hud-rank-badge">
+          <span class="hud-label">RANK</span>
+          <span id="hud-rank" class="hud-value">Junior Auditor</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="quota-plate">
+          <div class="quota-header">
+            <span class="hud-label">DAILY QUOTA</span>
+            <span id="hud-quota-text" class="hud-value mono">0 / 4</span>
+          </div>
+          <div class="quota-track" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+            <div id="hud-quota-fill" class="quota-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="hud-badge hud-vault-badge">
+          <span class="hud-label">BALANCED</span>
+          <span id="hud-score" class="hud-value mono">$0</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div id="hud-clock-plate" class="clock-plate">
+          <span class="hud-label">CLOSING</span>
+          <span id="hud-clock" class="hud-value mono">9:00 AM</span>
+          <span id="hud-timer-sec" class="clock-sub mono">2:00</span>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio" title="Mute / Unmute">
+          <span id="mute-icon" aria-hidden="true">♪</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Desk Workspace (visible during gameplay) -->
+    <main id="desk-workspace" class="desk-workspace hidden">
+      <!-- Left: Ledger Ticket Card -->
+      <section class="ledger-card" aria-label="Active Ledger Ticket">
+        <div class="ledger-perforation"></div>
+        <div class="ledger-header">
+          <span id="ticket-badge" class="ticket-badge">SAVINGS CERTIFICATE</span>
+          <span id="ticket-number" class="ticket-number mono">#CV-104</span>
+        </div>
+
+        <h2 id="ticket-title" class="ticket-title">Youth Savings Certificate</h2>
+        <p id="ticket-prompt" class="ticket-prompt">
+          Calculate the exact Simple Interest earned on this certificate.
+        </p>
+
+        <div id="ticket-terms" class="ticket-terms">
+          <!-- Populated dynamically with clean ruled ledger rows -->
+        </div>
+
+        <div id="ticket-ask-box" class="ticket-ask-box">
+          <span class="ask-label">REQUIRED STAMP VALUE</span>
+          <strong id="ticket-ask-value" class="ask-value">Interest Earned (I)</strong>
+        </div>
+
+        <!-- Feedback / Educational Hint Banner -->
+        <div id="feedback-banner" class="feedback-banner hidden" role="status" aria-live="polite">
+          <span id="feedback-icon" class="feedback-icon">!</span>
+          <div class="feedback-copy">
+            <strong id="feedback-title">Ledger Misbalanced</strong>
+            <p id="feedback-detail">Check your time conversion: months ÷ 12 = years.</p>
+          </div>
+        </div>
+
+        <!-- Stamp Seal Overlay (appears on success) -->
+        <div id="stamp-seal" class="stamp-seal hidden" aria-hidden="true">
+          <div class="stamp-seal-inner">
+            <span class="stamp-seal-top">CIVIC CREDIT UNION</span>
+            <strong class="stamp-seal-main">AUDITED</strong>
+            <span id="stamp-seal-amount" class="stamp-seal-sub mono">$10.00</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Brass Instrument Console -->
+      <section class="brass-console" aria-label="Brass Audit Console">
+        <!-- Simple Interest Panel -->
+        <div id="panel-interest" class="console-panel">
+          <div class="console-header">
+            <div>
+              <span class="console-kicker">VAULT-YIELD TICKER</span>
+              <h3 class="console-title">I = P × r × t</h3>
+            </div>
+            <div class="formula-pill mono">t in YEARS</div>
+          </div>
+
+          <!-- Brass Dials -->
+          <div class="dial-stack">
+            <!-- Principal Dial -->
+            <div class="brass-dial-row">
+              <div class="dial-meta">
+                <label for="slider-p" class="dial-label">Principal (P)</label>
+                <span id="val-p" class="dial-readout mono">$200</span>
+              </div>
+              <div class="dial-controls">
+                <button class="step-btn" type="button" data-dial="p" data-dir="-1" aria-label="Decrease Principal">−</button>
+                <input id="slider-p" class="brass-slider" type="range" min="0" max="11" step="1" value="1">
+                <button class="step-btn" type="button" data-dial="p" data-dir="1" aria-label="Increase Principal">+</button>
+              </div>
+            </div>
+
+            <!-- Rate Dial -->
+            <div class="brass-dial-row">
+              <div class="dial-meta">
+                <label for="slider-r" class="dial-label">Annual Rate (r)</label>
+                <span id="val-r" class="dial-readout mono">4% (0.04)</span>
+              </div>
+              <div class="dial-controls">
+                <button class="step-btn" type="button" data-dial="r" data-dir="-1" aria-label="Decrease Rate">−</button>
+                <input id="slider-r" class="brass-slider" type="range" min="0" max="7" step="1" value="2">
+                <button class="step-btn" type="button" data-dial="r" data-dir="1" aria-label="Increase Rate">+</button>
+              </div>
+            </div>
+
+            <!-- Time Dial -->
+            <div class="brass-dial-row">
+              <div class="dial-meta">
+                <label for="slider-t" class="dial-label">Time (t in years)</label>
+                <span id="val-t" class="dial-readout mono">1 yr</span>
+              </div>
+              <div class="dial-controls">
+                <button class="step-btn" type="button" data-dial="t" data-dir="-1" aria-label="Decrease Time">−</button>
+                <input id="slider-t" class="brass-slider" type="range" min="0" max="12" step="1" value="3">
+                <button class="step-btn" type="button" data-dial="t" data-dir="1" aria-label="Increase Time">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Linear Accrual Timeline -->
+          <div class="timeline-box">
+            <div class="timeline-head">
+              <span class="timeline-label">LINEAR INTEREST ACCRUAL</span>
+              <span id="timeline-rate-note" class="timeline-sub mono">$8.00 / yr</span>
+            </div>
+            <div class="timeline-bar-wrap">
+              <div id="timeline-ticks" class="timeline-ticks"></div>
+              <div class="timeline-track">
+                <div id="timeline-fill" class="timeline-fill" style="width: 30%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stamp Target Toggle & Live Output -->
+          <div class="output-row">
+            <div class="output-toggle" role="group" aria-label="Stamp Value Type">
+              <button id="toggle-interest" class="toggle-chip active" type="button">Interest (I)</button>
+              <button id="toggle-total" class="toggle-chip" type="button">Total (P + I)</button>
+            </div>
+            <div class="output-readout-box">
+              <span id="output-readout-label" class="output-mini-label">COMPUTED I</span>
+              <span id="output-readout-val" class="output-big-val mono">$8.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Percent Error Panel -->
+        <div id="panel-error" class="console-panel hidden">
+          <div class="console-header">
+            <div>
+              <span class="console-kicker">VAULT AUDIT CHECK</span>
+              <h3 class="console-title">Percent Error</h3>
+            </div>
+            <button id="btn-formula-hint" class="formula-pill formula-btn mono" type="button">Show Formula</button>
+          </div>
+
+          <div id="error-formula-box" class="error-formula-box hidden">
+            <span class="mono">|Actual − Estimate| ÷ Actual × 100%</span>
+          </div>
+
+          <!-- Visual Comparison Bars -->
+          <div class="compare-box">
+            <div class="compare-row">
+              <span class="compare-label">Estimate</span>
+              <div class="compare-track">
+                <div id="bar-estimate" class="compare-fill compare-est" style="width: 80%"></div>
+              </div>
+              <span id="compare-est-val" class="compare-num mono">$480</span>
+            </div>
+            <div class="compare-row">
+              <span class="compare-label">Actual</span>
+              <div class="compare-track">
+                <div id="bar-actual" class="compare-fill compare-act" style="width: 100%"></div>
+              </div>
+              <span id="compare-act-val" class="compare-num mono">$500</span>
+            </div>
+            <div class="compare-diff-note">
+              <span>Difference |Actual − Estimate|:</span>
+              <strong id="compare-diff-val" class="mono">$20</strong>
+            </div>
+          </div>
+
+          <!-- Percent Error Dial -->
+          <div class="brass-dial-row error-dial-row">
+            <div class="dial-meta">
+              <label for="slider-err" class="dial-label">Percent Error (%)</label>
+              <span id="val-err" class="dial-readout dial-readout-lg mono">10%</span>
+            </div>
+            <div class="dial-controls">
+              <button class="step-btn" type="button" data-dial="err" data-dir="-5" aria-label="Decrease by 5 percent">−5</button>
+              <button class="step-btn" type="button" data-dial="err" data-dir="-0.5" aria-label="Decrease by 0.5 percent">−</button>
+              <input id="slider-err" class="brass-slider" type="range" min="0" max="50" step="0.5" value="10">
+              <button class="step-btn" type="button" data-dial="err" data-dir="0.5" aria-label="Increase by 0.5 percent">+</button>
+              <button class="step-btn" type="button" data-dial="err" data-dir="5" aria-label="Increase by 5 percent">+5</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Action Button -->
+        <div class="console-footer">
+          <button id="btn-stamp" class="stamp-action-btn" type="button">
+            <span class="stamp-btn-icon" aria-hidden="true">★</span>
+            <span id="btn-stamp-label">STAMP LEDGER</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Title Overlay (Over Live Animated Bank Desk) -->
+    <section id="title-overlay" class="modal-backdrop" aria-label="Brass Ledger Audit Title Screen">
+      <div class="title-card">
+        <div class="title-crest">CIVIC CREDIT UNION • EST. 1954</div>
+        <h1 class="game-title">Brass Ledger Audit</h1>
+        <p class="game-subtitle">
+          Dial Principal, Rate &amp; Time in years for <strong>I = Prt</strong> certificates, and audit vault estimates for <strong>Percent Error</strong> before closing time.
+        </p>
+
+        <div class="mode-selector" role="group" aria-label="Audit Shift Mode">
+          <button class="mode-pill active" type="button" data-mode="mixed">Daily Shift (Mixed)</button>
+          <button class="mode-pill" type="button" data-mode="interest">Simple Interest Only</button>
+          <button class="mode-pill" type="button" data-mode="error">Percent Error Only</button>
+        </div>
+
+        <div id="title-stats" class="title-stats hidden">
+          <span>Best Rank: <strong id="stat-best-rank">Junior Auditor</strong></span>
+          <span>•</span>
+          <span>Lifetime Balanced: <strong id="stat-lifetime" class="mono">$0</strong></span>
+        </div>
+
+        <button id="btn-start" class="primary-cta" type="button">Start Shift</button>
+        <p class="controls-hint" id="controls-hint">Click or drag brass dials, then press Stamp Ledger (or Enter)</p>
+      </div>
+    </section>
+
+    <!-- Promotion / Head Banker Lecture Modal -->
+    <section id="result-overlay" class="modal-backdrop hidden" aria-label="Shift Result">
+      <div class="result-card">
+        <div class="result-portrait-frame">
+          <img id="result-portrait-proud" src="assets/sprites/banker_proud.png" alt="Head Banker smiling proudly">
+          <img id="result-portrait-stern" class="hidden" src="assets/sprites/banker_stern.png" alt="Head Banker looking stern">
+        </div>
+        <div class="result-body">
+          <span id="result-kicker" class="result-kicker">DAILY QUOTA BALANCED</span>
+          <h2 id="result-heading" class="result-heading">Promoted to Senior Teller!</h2>
+          <p id="result-dialogue" class="result-dialogue">
+            "Splendid ledger work! Every certificate balanced to the penny before five o'clock."
+          </p>
+          <div class="result-metrics">
+            <div class="metric-chip">
+              <span class="metric-label">TICKETS</span>
+              <strong id="result-tickets" class="metric-val mono">4 / 4</strong>
+            </div>
+            <div class="metric-chip">
+              <span class="metric-label">SHIFT TOTAL</span>
+              <strong id="result-total" class="metric-val mono">$125</strong>
+            </div>
+            <div class="metric-chip">
+              <span class="metric-label">ACCURACY</span>
+              <strong id="result-accuracy" class="metric-val mono">100%</strong>
+            </div>
+          </div>
+          <div class="result-actions">
+            <button id="btn-result-primary" class="primary-cta" type="button">Start Day 2</button>
+            <button id="btn-result-title" class="secondary-cta" type="button">Main Desk</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+{
+  "anims": [
+    {
+      "key": "engineer_calibrate",
+      "type": "frame",
+      "frameRate": 24,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "engineer_calibrate__f000",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f001",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f002",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f003",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f004",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f005",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f006",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f007",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f008",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f009",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f010",
+          "frame": "__BASE"
+        },
+        {
+          "key": "engineer_calibrate__f011",
+          "frame": "__BASE"
+        }
+      ]
+    }
+  ],
+  "textureSize": [
+    256,
+    256
+  ],
+  "contentBox": [
+    49,
+    87,
+    207,
+    252
+  ],
+  "origin": [
+    0.5,
+    0.9844
+  ]
+}

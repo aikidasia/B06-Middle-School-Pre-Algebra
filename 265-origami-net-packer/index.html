@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Origami Net Packer</title>
+  
+  <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/", "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"}}</script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --cream: #fffaf2;
+      --paper: #fffdf9;
+      --ink: #3c2f2f;
+      --muted: #76665d;
+      --pink: #f47298;
+      --pink-dark: #d9527b;
+      --mint: #4db894;
+      --mint-dark: #349674;
+      --gold: #f5b841;
+      --lilac: #8b7ae2;
+      --border: #e6d7c4;
+      --shadow: 0 8px 24px rgba(68, 49, 32, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #f6efe6;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--ink);
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Fullscreen HUD layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-pill {
+      background: rgba(255, 253, 249, 0.94);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: 440px;
+    }
+
+    .order-tag {
+      background: var(--pink);
+      color: #fff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .order-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .order-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 19px;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+
+    .order-sub {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .top-right-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(255, 253, 249, 0.94);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 7px 12px;
+      box-shadow: var(--shadow);
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 253, 249, 0.96);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 12px;
+      min-height: 40px;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .icon-btn:hover { background: #fff4e6; }
+    .icon-btn:active { transform: scale(0.96); }
+
+    /* Middle area with Order Slip on the right */
+    .mid-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 0;
+      padding: 8px 0;
+    }
+
+    .order-slip {
+      width: 288px;
+      max-height: 100%;
+      overflow-y: auto;
+      background: rgba(255, 253, 249, 0.95);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slip-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px dashed var(--border);
+      padding-bottom: 8px;
+    }
+
+    .slip-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      color: var(--ink);
+    }
+
+    .slip-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #e9f7f1;
+      color: var(--mint-dark);
+    }
+
+    .face-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .face-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: #faf3e8;
+      border: 1.5px solid #eadcc9;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .face-row:hover {
+      background: #fff1e0;
+      border-color: var(--pink);
+    }
+
+    .face-row.measured {
+      background: #eaf8f2;
+      border-color: #9edbc3;
+    }
+
+    .face-row.missed {
+      background: #fdecec;
+      border-color: #ef6c6c;
+    }
+
+    .face-row-name {
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .face-row-val {
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .face-row.measured .face-row-val {
+      color: var(--mint-dark);
+    }
+
+    .sum-box {
+      background: #fff6ea;
+      border: 2px solid #f0dcc0;
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sum-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .sum-row strong {
+      font-size: 15px;
+      color: var(--ink);
+    }
+
+    .order-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .step-btn {
+      min-width: 30px;
+      height: 32px;
+      padding: 0 5px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-family: 'VarelaRound', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .step-btn:hover { background: #fff1e0; }
+    .step-btn:active { transform: scale(0.95); }
+
+    .order-value {
+      flex: 1;
+      text-align: center;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 19px;
+      white-space: nowrap;
+      color: var(--pink-dark);
+    }
+
+    .use-sum-btn {
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1.5px dashed var(--mint);
+      background: #effbf6;
+      color: var(--mint-dark);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .use-sum-btn:hover { background: #dff7ec; }
+
+    .primary-btn {
+      width: 100%;
+      padding: 11px 14px;
+      min-height: 44px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #ff85a9 0%, var(--pink) 100%);
+      color: #fff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--pink-dark);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+    .primary-btn:hover { filter: brightness(1.04); }
+    .primary-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--pink-dark); }
+
+    .primary-btn.mint {
+      background: linear-gradient(180deg, #62cca7 0%, var(--mint) 100%);
+      box-shadow: 0 4px 0 var(--mint-dark);
+    }
+    .primary-btn.mint:active { box-shadow: 0 2px 0 var(--mint-dark); }
+
+    .tip-note {
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--muted);
+      background: #f9f3eb;
+      border-radius: 10px;
+      padding: 7px 9px;
+    }
+
+    /* Bottom Workbench Dock */
+    .bottom-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dock-panel {
+      background: rgba(255, 253, 249, 0.94);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 8px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .fold-toggle-btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: none;
+      background: var(--mint);
+      color: #fff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--mint-dark);
+    }
+    .fold-toggle-btn:active { transform: translateY(2px); }
+
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    #fold-slider {
+      width: 140px;
+      accent-color: var(--pink);
+      cursor: pointer;
+    }
+
+    .cam-btn {
+      padding: 6px 10px;
+      min-height: 36px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .cam-btn:hover { background: #fff3e4; }
+
+    /* Hover Tooltip */
+    #hover-tooltip {
+      position: fixed;
+      z-index: 25;
+      pointer-events: none;
+      background: rgba(60, 47, 47, 0.92);
+      color: #fffaf2;
+      padding: 6px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+      transform: translate(-50%, -125%);
+      display: none;
+    }
+
+    /* Face Measure Popover */
+    #measure-popover {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      width: min(340px, 90vw);
+      background: var(--paper);
+      border: 3px solid var(--pink);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 18px 42px rgba(58, 37, 25, 0.28);
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    #measure-popover.open { display: flex; }
+
+    .pop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pop-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 21px;
+      color: var(--ink);
+    }
+
+    .pop-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: #faf3e8;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pop-formula {
+      background: #fff5e6;
+      border: 2px dashed #e9cfa8;
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .pop-formula small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .choice-btn {
+      min-height: 46px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: #fff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .choice-btn:hover { border-color: var(--pink); background: #fff5f8; }
+    .choice-btn:active { transform: scale(0.96); }
+    .choice-btn.wrong {
+      border-color: #e55353;
+      background: #fdecec;
+      color: #c53030;
+    }
+
+    .pop-feedback {
+      font-size: 13px;
+      font-weight: 700;
+      color: #c53030;
+      text-align: center;
+      min-height: 18px;
+    }
+
+    /* Scrap Paper Budget Modal */
+    #scrap-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgba(54, 41, 32, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+    #scrap-modal.open { display: flex; }
+
+    .scrap-card {
+      width: min(680px, 96vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: var(--paper);
+      border: 3px solid var(--mint);
+      border-radius: 24px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 48px rgba(45, 32, 22, 0.3);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .scrap-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .scrap-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 24px;
+      color: var(--ink);
+    }
+
+    .scrap-status {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--mint-dark);
+      background: #eaf8f2;
+      padding: 6px 12px;
+      border-radius: 12px;
+    }
+
+    .scrap-grid-wrap {
+      overflow-x: auto;
+      padding: 10px;
+      background: #f5ecdf;
+      border-radius: 16px;
+      border: 2px dashed #d6c3aa;
+      display: flex;
+      justify-content: center;
+    }
+
+    .scrap-grid {
+      display: grid;
+      gap: 3px;
+      background: #d6c3aa;
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .scrap-cell {
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 5px;
+      background: #fffdf8;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      color: #2f2525;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .scrap-cell.preview-ok { background: #a8e8cd; outline: 2px solid var(--mint-dark); }
+    .scrap-cell.preview-bad { background: #fbb6b6; outline: 2px solid #d94646; }
+    .scrap-cell.filled { box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12); }
+
+    .scrap-tray {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .scrap-tile-chip {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      min-height: 40px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #fff;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .scrap-tile-chip .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+    .scrap-tile-chip.selected {
+      border-color: var(--pink);
+      background: #fff1f5;
+      box-shadow: 0 0 0 2px rgba(244, 114, 152, 0.25);
+    }
+    .scrap-tile-chip.placed {
+      opacity: 0.55;
+      text-decoration: line-through;
+    }
+
+    .scrap-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    /* Result Banner Toast */
+    #result-banner {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%);
+      z-index: 28;
+      width: min(460px, 92vw);
+      background: var(--paper);
+      border: 3px solid var(--mint);
+      border-radius: 22px;
+      padding: 16px 20px;
+      box-shadow: 0 16px 38px rgba(55, 38, 24, 0.26);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    #result-banner.open { display: flex; }
+    #result-banner.warn { border-color: #ef6c6c; }
+
+    .result-stamp {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 26px;
+      color: var(--mint-dark);
+    }
+    #result-banner.warn .result-stamp { color: #d64545; }
+
+    .result-msg {
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+    }
+
+    /* Title Overlay (over live animated 3D craft studio!) */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, rgba(255, 250, 242, 0.42), rgba(246, 239, 230, 0.84));
+      padding: 20px;
+      pointer-events: auto;
+    }
+    #title-overlay.hidden { display: none; }
+
+    .title-card {
+      width: min(460px, 94vw);
+      background: rgba(255, 253, 249, 0.96);
+      border: 3px solid var(--border);
+      border-radius: 28px;
+      padding: 28px 26px 24px;
+      box-shadow: 0 22px 54px rgba(68, 49, 32, 0.22);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-kicker {
+      background: #eaf8f2;
+      color: var(--mint-dark);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+
+    .title-heading {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(34px, 6vw, 48px);
+      line-height: 1.05;
+      color: var(--ink);
+      margin: 0;
+      text-shadow: 0 3px 0 #f2e2ce;
+    }
+
+    .title-desc {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .title-steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .title-step {
+      background: #faf3e8;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .title-step span {
+      display: block;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      color: var(--pink-dark);
+      margin-bottom: 2px;
+    }
+
+    /* Level Picker Modal */
+    #levels-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 38;
+      background: rgba(54, 41, 32, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+    #levels-modal.open { display: flex; }
+
+    .levels-card {
+      width: min(520px, 94vw);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--paper);
+      border: 3px solid var(--border);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .level-item {
+      text-align: left;
+      padding: 12px;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+      background: #fffaf3;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: 'VarelaRound', sans-serif;
+    }
+    .level-item:hover { border-color: var(--pink); }
+    .level-item.active { border-color: var(--mint); background: #effbf6; }
+    .level-item strong { font-family: 'LilitaOne', sans-serif; font-size: 16px; color: var(--ink); }
+    .level-item span { font-size: 12px; color: var(--muted); }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    /* Mobile / narrow viewport responsiveness */
+    @media (max-width: 860px) {
+      .order-slip {
+        width: 246px;
+        padding: 10px 12px;
+      }
+      .order-title { font-size: 16px; }
+      #fold-slider { width: 100px; }
+    }
+
+    @media (max-height: 520px) {
+      #hud-layer {
+        padding: 8px 12px;
+      }
+      .brand-pill {
+        padding: 5px 10px;
+        gap: 8px;
+      }
+      .order-title { font-size: 15px; }
+      .order-sub { font-size: 11px; }
+      .stat-pill, .icon-btn {
+        padding: 5px 10px;
+        min-height: 34px;
+        font-size: 12px;
+      }
+      .mid-area {
+        padding: 4px 0;
+      }
+      .order-slip {
+        width: 300px;
+        padding: 8px 10px;
+        gap: 6px;
+        overflow-y: visible;
+      }
+      .slip-header {
+        padding-bottom: 4px;
+      }
+      .slip-title { font-size: 15px; }
+      .face-list {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+      }
+      .face-row {
+        padding: 4px 6px;
+        font-size: 11px;
+        gap: 4px;
+      }
+      .sum-box {
+        padding: 6px 8px;
+        gap: 5px;
+      }
+      .sum-row { font-size: 11px; }
+      .sum-row strong { font-size: 13px; }
+      .step-btn {
+        min-width: 28px;
+        height: 26px;
+        font-size: 11px;
+      }
+      .order-value { font-size: 16px; }
+      .use-sum-btn {
+        padding: 4px 6px;
+        font-size: 11px;
+      }
+      .primary-btn {
+        padding: 7px 10px;
+        min-height: 36px;
+        font-size: 15px;
+      }
+      .tip-note { display: none; }
+      .dock-panel {
+        padding: 5px 10px;
+        gap: 8px;
+      }
+      .fold-toggle-btn {
+        min-height: 32px;
+        padding: 5px 10px;
+        font-size: 13px;
+      }
+      .cam-btn {
+        min-height: 30px;
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .title-card {
+        padding: 16px 18px;
+        gap: 8px;
+      }
+      .title-heading { font-size: 30px; }
+      .title-desc { font-size: 13px; }
+      .title-step { padding: 6px; font-size: 11px; }
+    }
+
+    @media (max-width: 640px) {
+      .mid-area {
+        align-items: flex-end;
+      }
+      .order-slip {
+        width: 224px;
+        max-height: 54dvh;
+      }
+      .tip-note { display: none; }
+      .levels-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- Live HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="top-bar">
+      <div class="brand-pill hud-interactive">
+        <span class="order-tag" id="hud-order-tag">ORDER #01</span>
+        <div class="order-meta">
+          <div class="order-title" id="hud-order-title">Ribbon Cubelet</div>
+          <div class="order-sub" id="hud-order-sub">Rectangular Prism · Blush Polka</div>
+        </div>
+      </div>
+
+      <div class="top-right-controls hud-interactive">
+        <div class="stat-pill" id="hud-score">Score: 0</div>
+        <button type="button" class="icon-btn" id="btn-orders">Orders</button>
+        <button type="button" class="icon-btn" id="btn-mute" aria-label="Toggle sound">Sound: ON</button>
+      </div>
+    </div>
+
+    <div class="mid-area">
+      <aside class="order-slip hud-interactive" aria-label="Wrapping Paper Order Slip">
+        <div class="slip-header">
+          <div class="slip-title">Order Slip</div>
+          <div class="slip-badge" id="slip-progress">0 / 6 faces</div>
+        </div>
+
+        <div class="face-list" id="face-list"></div>
+
+        <div class="sum-box">
+          <div class="sum-row">
+            <span>Measured Sum</span>
+            <strong id="measured-sum-text">0 cm²</strong>
+          </div>
+          <div class="order-stepper">
+            <button type="button" class="step-btn" data-delta="-10">-10</button>
+            <button type="button" class="step-btn" data-delta="-1">-1</button>
+            <div class="order-value" id="order-area-val">0 cm²</div>
+            <button type="button" class="step-btn" data-delta="1">+1</button>
+            <button type="button" class="step-btn" data-delta="10">+10</button>
+          </div>
+          <button type="button" class="use-sum-btn" id="btn-use-sum">Use Measured Sum (0 cm²)</button>
+        </div>
+
+        <button type="button" class="primary-btn" id="btn-submit-order">Order &amp; Fold!</button>
+        <div class="tip-note" id="hud-tip">Unfold the box flat so you don’t miss hidden faces!</div>
+      </aside>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="dock-panel hud-interactive">
+        <button type="button" class="fold-toggle-btn" id="btn-fold-toggle">Unfold Net</button>
+        <label class="slider-wrap" for="fold-slider">
+          <span>Flat</span>
+          <input type="range" id="fold-slider" min="0" max="100" value="100">
+          <span>3D</span>
+        </label>
+        <button type="button" class="cam-btn" id="btn-cam-iso">Iso</button>
+        <button type="button" class="cam-btn" id="btn-cam-top">Top</button>
+        <button type="button" class="cam-btn" id="btn-cam-back">Back</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hover Dimension Tooltip -->
+  <div id="hover-tooltip"></div>
+
+  <!-- Face Measure Popover -->
+  <div id="measure-popover" role="dialog" aria-modal="true" aria-label="Measure Face Area">
+    <div class="pop-head">
+      <div class="pop-title" id="pop-face-name">Front Face</div>
+      <button type="button" class="pop-close" id="pop-close" aria-label="Close">×</button>
+    </div>
+    <div class="pop-formula" id="pop-formula">
+      <small>Rectangle Area = length × width</small>
+      4 cm × 3 cm = ? cm²
+    </div>
+    <div class="choice-grid" id="pop-choices"></div>
+    <div class="pop-feedback" id="pop-feedback"></div>
+  </div>
+
+  <!-- Scrap Paper Budget Modal -->
+  <div id="scrap-modal" role="dialog" aria-modal="true" aria-label="Scrap Paper Budget">
+    <div class="scrap-card">
+      <div class="scrap-title-row">
+        <div class="scrap-title">Zero-Waste Scrap Sheet!</div>
+        <div class="scrap-status" id="scrap-status">Scrap Sheet</div>
+      </div>
+      <div style="font-size:13px; color:var(--muted);">
+        Select a face tile below, press <strong>Rotate 90°</strong> (or <strong>R</strong>) if needed, and tap the pastel grid to pack every piece with <strong>0 overlap</strong> and <strong>0 waste</strong>.
+      </div>
+      <div class="scrap-grid-wrap">
+        <div class="scrap-grid" id="scrap-grid"></div>
+      </div>
+      <div class="scrap-tray" id="scrap-tray"></div>
+      <div class="scrap-actions">
+        <button type="button" class="icon-btn" id="btn-scrap-rotate">Rotate 90°</button>
+        <button type="button" class="icon-btn" id="btn-scrap-clear">Clear Sheet</button>
+        <button type="button" class="icon-btn" id="btn-scrap-close">Back to Net</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result Banner -->
+  <div id="result-banner" role="status" aria-live="polite">
+    <div class="result-stamp" id="result-stamp">Zero-Waste Success!</div>
+    <div class="result-msg" id="result-msg"></div>
+    <div class="result-actions">
+      <button type="button" class="primary-btn mint" id="btn-result-primary">Next Order</button>
+      <button type="button" class="icon-btn" id="btn-result-secondary">Unfold &amp; Fix</button>
+    </div>
+  </div>
+
+  <!-- Orders Picker Modal -->
+  <div id="levels-modal" role="dialog" aria-modal="true" aria-label="Select Craft Order">
+    <div class="levels-card">
+      <div class="pop-head">
+        <div class="pop-title">Craft Studio Orders</div>
+        <button type="button" class="pop-close" id="btn-levels-close" aria-label="Close">×</button>
+      </div>
+      <div class="levels-grid" id="levels-grid"></div>
+    </div>
+  </div>
+
+  <!-- Title Overlay over live animated 3D studio -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">GRADE 6 MATH · 3D SURFACE AREA &amp; NETS</div>
+      <h1 class="title-heading">Origami Net Packer</h1>
+      <p class="title-desc">
+        Unfold 3D gift boxes into flat 2D cardboard nets, measure every face, and order the exact pastel wrapping sheet with zero waste!
+      </p>
+      <div class="title-steps">
+        <div class="title-step"><span>1. Unfold</span>Flatten prisms &amp; pyramids</div>
+        <div class="title-step"><span>2. Measure</span>Stamp every face in cm²</div>
+        <div class="title-step"><span>3. Wrap!</span>Order exact cm² &amp; fold</div>
+      </div>
+      <button type="button" class="primary-btn" id="btn-start" data-gate="loading" disabled>Warming Up Studio...</button>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

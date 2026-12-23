@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Origin Ray Foundry</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #09131f;
+      --panel-bg: rgba(11, 24, 39, 0.90);
+      --panel-border: rgba(56, 189, 212, 0.45);
+      --cyan: #38e8ff;
+      --teal: #1fa6b8;
+      --gold: #ffd15c;
+      --gold-bright: #ffe899;
+      --green: #3dff9e;
+      --red: #ff5b5b;
+      --amber: #ffae42;
+      --text-main: #eaf6ff;
+      --text-dim: #92b6cc;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(56, 232, 255, 0.08);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+      min-height: 48px;
+      flex-shrink: 0;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stat {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .hud-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .hud-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--gold);
+      text-shadow: 0 0 8px rgba(255, 209, 92, 0.35);
+    }
+
+    .hud-val.cyan {
+      color: var(--cyan);
+      text-shadow: 0 0 8px rgba(56, 232, 255, 0.35);
+    }
+
+    .hud-val.green {
+      color: var(--green);
+      text-shadow: 0 0 8px rgba(61, 255, 158, 0.35);
+    }
+
+    #hud-shields {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .shield-pip {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      border: 1.5px solid var(--cyan);
+      background: radial-gradient(circle at 35% 35%, #5ff5ff, #117e96);
+      box-shadow: 0 0 8px rgba(56, 232, 255, 0.55);
+      transition: all 0.25s ease;
+    }
+
+    .shield-pip.lost {
+      border-color: rgba(255, 91, 91, 0.45);
+      background: rgba(255, 91, 91, 0.12);
+      box-shadow: none;
+      transform: scale(0.85);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--panel-border);
+      background: rgba(16, 38, 60, 0.9);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(31, 74, 108, 0.95);
+      border-color: var(--cyan);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Main playfield split: left transparent for Phaser grid, right for Inspection Panel */
+    #hud-body {
+      flex: 1;
+      display: flex;
+      justify-content: flex-end;
+      align-items: stretch;
+      padding-top: 10px;
+      min-height: 0;
+      position: relative;
+    }
+
+    #inspect-panel {
+      width: 290px;
+      max-width: 34vw;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(56, 232, 255, 0.06);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+      overflow-y: auto;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(56, 232, 255, 0.25);
+      padding-bottom: 6px;
+    }
+
+    .machine-id {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 0.04em;
+    }
+
+    .rep-badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(56, 232, 255, 0.14);
+      border: 1px solid rgba(56, 232, 255, 0.4);
+      color: var(--cyan);
+    }
+
+    .speed-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .speed-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .speed-bar-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    #speed-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--gold), var(--green));
+      transition: width 0.1s linear;
+    }
+
+    /* Equation Box */
+    #eq-box {
+      background: rgba(6, 17, 29, 0.85);
+      border: 1px solid rgba(255, 209, 92, 0.4);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .box-caption {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+
+    #eq-text {
+      font-family: 'Space Mono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.03em;
+      text-shadow: 0 0 10px rgba(255, 209, 92, 0.35);
+    }
+
+    /* Data Table Box */
+    #table-box {
+      background: rgba(6, 17, 29, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.3);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+    }
+
+    .data-table th {
+      color: var(--cyan);
+      font-size: 12px;
+      padding: 4px 6px;
+      border-bottom: 1px solid rgba(56, 232, 255, 0.35);
+      text-align: center;
+    }
+
+    .data-table td {
+      color: var(--text-main);
+      padding: 5px 6px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .data-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Live Laser Telemetry */
+    #telemetry-box {
+      background: rgba(8, 22, 36, 0.82);
+      border: 1px solid rgba(56, 232, 255, 0.28);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #aim-k-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .prompt-hint {
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--text-dim);
+      background: rgba(56, 232, 255, 0.06);
+      border-left: 3px solid var(--cyan);
+      padding: 6px 8px;
+      border-radius: 0 6px 6px 0;
+    }
+
+    /* Action Buttons */
+    .action-stack {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #btn-reject {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(255, 110, 90, 0.85);
+      background: linear-gradient(180deg, rgba(168, 42, 34, 0.92), rgba(114, 24, 20, 0.96));
+      color: #fff4f2;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(255, 72, 60, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    #btn-reject:hover {
+      filter: brightness(1.12);
+    }
+
+    #btn-reject:active {
+      transform: scale(0.97);
+    }
+
+    #btn-reject small {
+      display: block;
+      font-size: 11px;
+      font-weight: 400;
+      opacity: 0.85;
+      letter-spacing: 0.03em;
+      text-transform: none;
+    }
+
+    /* Floating Feedback Banner (top-center of grid area) */
+    #feedback-banner {
+      position: fixed;
+      top: 70px;
+      left: 36%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 15;
+      max-width: 56vw;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    }
+
+    #feedback-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #feedback-banner.ok {
+      background: rgba(11, 54, 38, 0.94);
+      border: 1.5px solid var(--green);
+      color: #d8ffec;
+    }
+
+    #feedback-banner.fault {
+      background: rgba(68, 19, 19, 0.95);
+      border: 1.5px solid var(--red);
+      color: #ffe0e0;
+    }
+
+    #feedback-banner.info {
+      background: rgba(14, 42, 64, 0.94);
+      border: 1.5px solid var(--gold);
+      color: var(--gold-bright);
+    }
+
+    /* Modal Overlays (Title & Game Over) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(7, 17, 30, 0.55), rgba(5, 11, 20, 0.84));
+      backdrop-filter: blur(4px);
+      pointer-events: auto;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      background: linear-gradient(180deg, rgba(13, 30, 48, 0.96), rgba(8, 18, 31, 0.98));
+      border: 1.5px solid rgba(56, 232, 255, 0.55);
+      border-radius: 16px;
+      padding: 26px 28px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), inset 0 0 28px rgba(56, 232, 255, 0.08);
+      text-align: center;
+    }
+
+    .title-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      margin: 0 0 8px 0;
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--gold-bright);
+      text-shadow: 0 0 20px rgba(255, 209, 92, 0.42);
+      line-height: 1.1;
+    }
+
+    .modal-sub {
+      margin: 0 0 18px 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #c5e2f5;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .rule-pill {
+      background: rgba(7, 20, 34, 0.85);
+      border: 1px solid rgba(56, 232, 255, 0.28);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--text-main);
+    }
+
+    .rule-pill .rule-title {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 3px;
+      letter-spacing: 0.04em;
+    }
+
+    .rule-pill.gold .rule-title { color: var(--gold); }
+    .rule-pill.red .rule-title { color: var(--amber); }
+
+    .primary-cta {
+      min-width: 210px;
+      min-height: 52px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 2px solid var(--gold-bright);
+      background: linear-gradient(180deg, #f5b938, #c78312);
+      color: #0b1622;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(255, 209, 92, 0.4);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 16px 0 22px 0;
+    }
+
+    .summary-box {
+      background: rgba(7, 19, 32, 0.86);
+      border: 1px solid rgba(56, 232, 255, 0.25);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .summary-box .s-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+    }
+
+    .summary-box .s-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-top: 2px;
+    }
+
+    .best-line {
+      margin-top: 12px;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--cyan);
+    }
+
+    /* Compact responsive adjustments for landscape phones & narrow editor panes */
+    @media (max-width: 900px) {
+      #inspect-panel {
+        width: 240px;
+        padding: 10px;
+        gap: 7px;
+      }
+      #eq-text { font-size: 18px; }
+      .data-table { font-size: 13px; }
+      .hud-val { font-size: 15px; }
+      .hud-group { gap: 10px; }
+    }
+
+    @media (max-height: 460px) {
+      #hud-top {
+        padding: 4px 10px;
+        min-height: 38px;
+      }
+      #hud-body { padding-top: 6px; }
+      #inspect-panel {
+        width: 235px;
+        padding: 8px 10px;
+        gap: 5px;
+      }
+      #eq-box { padding: 5px 8px; }
+      #eq-text { font-size: 16px; }
+      #table-box { padding: 5px 8px; }
+      .data-table td, .data-table th { padding: 2px 4px; font-size: 12px; }
+      .prompt-hint { display: none; }
+      #btn-reject { min-height: 44px; padding: 6px 10px; font-size: 14px; }
+      .modal-card { padding: 14px 18px; }
+      .rules-grid { margin-bottom: 12px; }
+      .modal-sub { margin-bottom: 10px; font-size: 13px; }
+    }
+
+    @media (max-width: 600px) and (orientation: portrait) {
+      #hud-body {
+        align-items: flex-end;
+      }
+      #inspect-panel {
+        width: 100%;
+        max-width: 100%;
+        max-height: 40dvh;
+      }
+      #feedback-banner {
+        left: 50%;
+        max-width: 90vw;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD Bar -->
+    <header id="hud-top" class="hidden">
+      <div class="hud-group">
+        <div class="hud-stat">
+          <span class="hud-label">Gear Parts</span>
+          <span id="hud-score" class="hud-val">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Streak</span>
+          <span id="hud-streak" class="hud-val green">0x</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Shift</span>
+          <span id="hud-wave" class="hud-val cyan">1</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Unit</span>
+          <span id="hud-unit" class="hud-val cyan">1/5</span>
+        </div>
+      </div>
+      <div class="hud-group">
+        <div class="hud-stat">
+          <span class="hud-label">Shields</span>
+          <div id="hud-shields">
+            <div class="shield-pip"></div>
+            <div class="shield-pip"></div>
+            <div class="shield-pip"></div>
+          </div>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">SFX ON</button>
+      </div>
+    </header>
+
+    <!-- Playfield Right Inspection Panel -->
+    <div id="hud-body" class="hidden">
+      <aside id="inspect-panel" aria-label="Machine Inspection Panel">
+        <div class="panel-header">
+          <span id="machine-id" class="machine-id">BELT #101</span>
+          <span id="rep-badge" class="rep-badge">TABLE</span>
+        </div>
+
+        <div class="speed-bar-wrap">
+          <div class="speed-bar-label">
+            <span>Speed Bonus</span>
+            <span id="speed-bonus-val">+60</span>
+          </div>
+          <div class="speed-bar-track">
+            <div id="speed-bar-fill"></div>
+          </div>
+        </div>
+
+        <div id="eq-box" class="hidden">
+          <div class="box-caption">Machine Equation</div>
+          <div id="eq-text">y = 2x</div>
+        </div>
+
+        <div id="table-box" class="hidden">
+          <div class="box-caption">Calibration Data (x, y)</div>
+          <table class="data-table">
+            <thead>
+              <tr><th>x</th><th>y</th></tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+
+        <div id="telemetry-box">
+          <span class="hud-label">Aimed k = y/x</span>
+          <span id="aim-k-val">—</span>
+        </div>
+
+        <div id="prompt-hint" class="prompt-hint">
+          Aim from (0, 0) &amp; click grid to fire the gold origin ray, or Divert faulty belts.
+        </div>
+
+        <div class="action-stack">
+          <button id="btn-reject" type="button">
+            REJECT / DIVERT
+            <small id="reject-hotkey">Right-Click or Space</small>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Feedback Toast -->
+  <div id="feedback-banner" role="status" aria-live="polite"></div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="title-kicker">Grade 7 Precision Proportionality Lab</div>
+      <h1 class="modal-title">ORIGIN RAY FOUNDRY</h1>
+      <p class="modal-sub">
+        Inspect each conveyor machine's tables, equations, and plotted points.
+        True proportional machines satisfy <strong>y = kx</strong> and pass straight through <strong style="white-space:nowrap">(0, 0)</strong>.
+      </p>
+      <div class="rules-grid">
+        <div class="rule-pill gold">
+          <span class="rule-title">1. CALIBRATE (Proportional)</span>
+          Aim from <span style="white-space:nowrap">(0, 0)</span> through all plotted points and fire the gold origin ray.
+        </div>
+        <div class="rule-pill red">
+          <span class="rule-title">2. DIVERT (Non-Proportional)</span>
+          Nonzero y-intercept or curving ratio? Hit <strong>Reject / Divert</strong>!
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button">START SHIFT</button>
+      <div id="title-best" class="best-line">BEST SHIFT: 0 GEAR PARTS</div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="title-kicker">Calibration Shift Ended</div>
+      <h2 class="modal-title">SHIFT REPORT</h2>
+      <p id="gameover-msg" class="modal-sub">Calibration shields depleted. Review your precision metrics and start a new shift.</p>
+      <div class="summary-stats">
+        <div class="summary-box">
+          <div class="s-label">Gear Parts</div>
+          <div id="go-score" class="s-val">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Best Score</div>
+          <div id="go-best" class="s-val">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Shifts Reached</div>
+          <div id="go-wave" class="s-val">1</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Accuracy</div>
+          <div id="go-acc" class="s-val">100%</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="primary-cta" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
